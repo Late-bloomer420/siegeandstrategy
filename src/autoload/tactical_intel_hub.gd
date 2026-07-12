@@ -11,6 +11,10 @@ const CELL_SIZE: float = 5.0
 const LIVE_TIMEOUT: float = 2.0
 const GHOST_TIMEOUT: float = 30.0
 
+## Referenzwert fuer "voll ausgelastete" Gefahr (z.B. 2 Belagerungswaffen +
+## 2 Infanteristen). Dient nur zur Normalisierung fuer RiskTolerance-Vergleiche.
+const MAX_DANGER: float = 8.0
+
 const DANGER_WEIGHTS := {
 	GameEnums.UnitClass.INFANTRY: 1.0,
 	GameEnums.UnitClass.RANGED: 2.0,
@@ -56,6 +60,21 @@ func get_intel_status(sector: Vector2i) -> GameEnums.IntelStatus:
 func get_danger_level(sector: Vector2i) -> float:
 	var intel: SectorIntel = _sectors.get(sector)
 	return intel.danger_level if intel else 0.0
+
+func get_normalized_danger(sector: Vector2i) -> float:
+	return clampf(get_danger_level(sector) / MAX_DANGER, 0.0, 1.0)
+
+## Groesster Danger-Wert im 3x3-Sektorblock um eine Weltposition. Vermeidet,
+## dass ein Agent direkt an einer Zellgrenze eine Gefahr "uebersieht", nur
+## weil er einen halben Meter auf der falschen Seite der Sektorgrenze steht.
+func get_normalized_danger_near(world_position: Vector3) -> float:
+	var center := sector_of(world_position)
+	var max_danger := 0.0
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var neighbor := Vector2i(center.x + dx, center.y + dz)
+			max_danger = maxf(max_danger, get_normalized_danger(neighbor))
+	return max_danger
 
 func get_sector_composition(sector: Vector2i) -> Dictionary:
 	var intel: SectorIntel = _sectors.get(sector)

@@ -29,6 +29,11 @@ mesh = SubResource("BoxMesh_ground")
 position = Vector3(-3, 0, 0)
 faction = 1
 
+[node name="TestNPC_Cautious" parent="." instance=ExtResource("2_npc")]
+position = Vector3(-3.5, 0, 0)
+faction = 1
+risk_tolerance = 0
+
 [node name="TestWallSegment" parent="." instance=ExtResource("3_structure")]
 position = Vector3(3, 0, 0)
 current_integrity = 200.0
@@ -39,6 +44,7 @@ position = Vector3(0, 0, -3)
 [node name="TestEnemyScout" parent="." instance=ExtResource("5_patrol_dummy")]
 position = Vector3(8, 0, 0)
 patrol_distance = 14.0
+unit_class = 1
 
 [node name="IntelDebugOverlay" type="Node3D" parent="."]
 script = ExtResource("6_intel_overlay")

@@ -26,7 +26,8 @@ var _decision_timer: float = 0.0
 func _process(delta: float) -> void:
 	if not NetworkManager.is_server():
 		return
-	_move_toward_current_goal(delta)
+	if ai_state != GameEnums.AIState.CAUTIOUS:
+		_move_toward_current_goal(delta)
 	_decision_timer -= delta
 	if _decision_timer <= 0.0:
 		_decision_timer = decision_interval
@@ -39,6 +40,11 @@ func _run_decision_cycle() -> void:
 	var stockpiles := _perceive_stockpiles()
 
 	ai_state = GameEnums.AIState.EVALUATING
+	if _is_too_dangerous_here():
+		# Auftrag bleibt erhalten (nicht abgebrochen) - wird fortgesetzt,
+		# sobald der Sektor wieder unter der eigenen Risikoschwelle liegt.
+		ai_state = GameEnums.AIState.CAUTIOUS
+		return
 	_evaluate(damaged, stockpiles)
 
 	ai_state = GameEnums.AIState.ACTING
@@ -46,6 +52,11 @@ func _run_decision_cycle() -> void:
 
 	if _goal_structure == null and _goal_stockpile == null:
 		ai_state = GameEnums.AIState.IDLE
+
+func _is_too_dangerous_here() -> bool:
+	var normalized_danger := TacticalIntelHub.get_normalized_danger_near(global_position)
+	var threshold: float = GameEnums.RISK_THRESHOLDS[risk_tolerance]
+	return normalized_danger > threshold
 
 func _perceive_damaged_structures() -> Array[Structure]:
 	var result: Array[Structure] = []
