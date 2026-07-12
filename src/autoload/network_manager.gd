@@ -1,15 +1,20 @@
 extends Node
 
 ## Server-autoritative Netzwerk-Grundlage (ENet). Die Simulation laeuft nur
-## auf dem Server; Clients bekommen synchronisierten Zustand.
+## auf dem Server; Clients bekommen synchronisierten Zustand ueber EntitySync
+## und TacticalIntelHub, nie durch eigene lokale Berechnung.
 
 const DEFAULT_PORT: int = 7777
 const MAX_PLAYERS: int = 16
+
+enum Role { NONE, SERVER, CLIENT }
 
 signal player_connected(peer_id: int)
 signal player_disconnected(peer_id: int)
 signal server_started
 signal connection_failed
+
+var role: Role = Role.NONE
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -24,6 +29,7 @@ func host_game(port: int = DEFAULT_PORT) -> void:
 		push_error("Server konnte nicht gestartet werden: %s" % error)
 		return
 	multiplayer.multiplayer_peer = peer
+	role = Role.SERVER
 	server_started.emit()
 	print("Server gestartet auf Port %d" % port)
 
@@ -34,12 +40,21 @@ func join_game(address: String, port: int = DEFAULT_PORT) -> void:
 		push_error("Verbindung fehlgeschlagen: %s" % error)
 		return
 	multiplayer.multiplayer_peer = peer
+	role = Role.CLIENT
 
 func is_server() -> bool:
 	return multiplayer.is_server()
 
+func is_client() -> bool:
+	return role == Role.CLIENT
+
 func _on_peer_connected(peer_id: int) -> void:
 	player_connected.emit(peer_id)
+	if is_server():
+		# Spawn-Sync: der neue Client kennt seine lokal instanzierten Entities
+		# schon (gleiche Szene), braucht aber den aktuellen Zustand + Lagebild.
+		EntitySync.send_full_snapshot_to(peer_id)
+		TacticalIntelHub.send_full_intel_to(peer_id)
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	player_disconnected.emit(peer_id)

@@ -20,6 +20,7 @@ var _attack_timer: float = 0.0
 
 func _process(delta: float) -> void:
 	if not NetworkManager.is_server():
+		_interpolate_network_position(delta)
 		return
 	_scan_timer -= delta
 	_attack_timer -= delta

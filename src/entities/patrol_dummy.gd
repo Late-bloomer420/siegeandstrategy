@@ -14,6 +14,7 @@ var _direction: float = 1.0
 
 func _process(delta: float) -> void:
 	if not NetworkManager.is_server():
+		_interpolate_network_position(delta)
 		return
 	if not stats.is_alive():
 		LootContainer.spawn_from(self)

@@ -6,6 +6,15 @@ extends Node
 ##
 ## _elapsed_time (nicht Time.get_ticks_msec) treibt das Altern an, damit das
 ## Verhalten mit --fixed-fps deterministisch simulierbar und testbar bleibt.
+##
+## Netzwerk-Trennung: _sectors ist die serverseitige Wahrheit (gefuellt durch
+## echte Sichtkontakte via report_sighting/report_structure_under_attack -
+## beide werden ausschliesslich aus server-only-Code aufgerufen). Ein Client
+## fuellt _sectors NIE selbst; er bekommt stattdessen periodisch einen
+## fertig berechneten Snapshot in _client_intel per RPC und liest nur daraus.
+## Dadurch kann ein Client strukturell nie mehr wissen als das, was ihm der
+## Server aktiv mitteilt - keine Client-seitige Rekonstruktion aus rohen
+## Zeitstempeln (die ohnehin nicht zwischen Prozessen vergleichbar waeren).
 
 const CELL_SIZE: float = 5.0
 const LIVE_TIMEOUT: float = 2.0
@@ -24,13 +33,25 @@ const DANGER_WEIGHTS := {
 const CRITICAL_STRUCTURE_DANGER: float = 6.0
 const CRITICAL_STRUCTURE_DANGER_TIMEOUT: float = 6.0
 
-var _sectors: Dictionary = {} # Vector2i -> SectorIntel
+const INTEL_SYNC_INTERVAL: float = 0.5
+
+var _sectors: Dictionary = {} # Vector2i -> SectorIntel (nur Server)
 var _elapsed_time: float = 0.0
+var _intel_sync_timer: float = 0.0
+
+# Vector2i -> {"danger": float (normalisiert), "status": GameEnums.IntelStatus}
+var _client_intel: Dictionary = {}
 
 func _process(delta: float) -> void:
+	if not NetworkManager.is_server():
+		return
 	_elapsed_time += delta
 	_decay_sectors()
 	_update_alarm_state()
+	_intel_sync_timer -= delta
+	if _intel_sync_timer <= 0.0:
+		_intel_sync_timer = INTEL_SYNC_INTERVAL
+		_broadcast_intel()
 
 func _update_alarm_state() -> void:
 	if has_any_live_contact():
@@ -85,7 +106,12 @@ func _report_threat(sector: Vector2i, entity_id: int, unit_class: GameEnums.Unit
 	intel.last_contact_time = _elapsed_time
 	intel.recompute_danger(DANGER_WEIGHTS, _elapsed_time)
 
+## --- Abfrage-API: liest server-seitige Wahrheit ODER Client-Snapshot -----
+
 func get_intel_status(sector: Vector2i) -> GameEnums.IntelStatus:
+	if not NetworkManager.is_server():
+		var entry: Dictionary = _client_intel.get(sector, {})
+		return entry.get("status", GameEnums.IntelStatus.UNKNOWN)
 	var intel: SectorIntel = _sectors.get(sector)
 	if intel == null:
 		return GameEnums.IntelStatus.UNKNOWN
@@ -98,6 +124,9 @@ func get_danger_level(sector: Vector2i) -> float:
 	return intel.danger_level if intel else 0.0
 
 func get_normalized_danger(sector: Vector2i) -> float:
+	if not NetworkManager.is_server():
+		var entry: Dictionary = _client_intel.get(sector, {})
+		return entry.get("danger", 0.0)
 	return clampf(get_danger_level(sector) / MAX_DANGER, 0.0, 1.0)
 
 ## Groesster Danger-Wert im 3x3-Sektorblock um eine Weltposition. Vermeidet,
@@ -117,6 +146,8 @@ func get_sector_composition(sector: Vector2i) -> Dictionary:
 	return intel.get_composition() if intel else {}
 
 func get_active_sectors() -> Array:
+	if not NetworkManager.is_server():
+		return _client_intel.keys()
 	return _sectors.keys()
 
 func _decay_sectors() -> void:
@@ -133,3 +164,28 @@ func _decay_sectors() -> void:
 			_sectors.erase(sector)
 		else:
 			intel.recompute_danger(DANGER_WEIGHTS, _elapsed_time)
+
+## --- Netzwerk-Replikation: Server rechnet, Client spiegelt nur -----------
+
+func _broadcast_intel() -> void:
+	_receive_intel_snapshot.rpc(_build_client_payload())
+
+func send_full_intel_to(peer_id: int) -> void:
+	_receive_intel_snapshot.rpc_id(peer_id, _build_client_payload())
+
+func _build_client_payload() -> Dictionary:
+	var payload := {}
+	for sector in _sectors.keys():
+		payload[sector] = {
+			"danger": get_normalized_danger(sector),
+			"status": get_intel_status(sector),
+		}
+	return payload
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _receive_intel_snapshot(payload: Dictionary) -> void:
+	if NetworkManager.is_server():
+		return
+	# Voller Ersatz, kein Merge: der Client rechnet nichts selbst weiter,
+	# er zeigt exakt das letzte Lagebild, das der Server geschickt hat.
+	_client_intel = payload

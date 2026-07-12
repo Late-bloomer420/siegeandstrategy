@@ -16,6 +16,10 @@ var breach_countdown: float = 0.0
 @onready var _static_body: StaticBody3D = get_node_or_null("StaticBody3D")
 
 func _process(delta: float) -> void:
+	if not NetworkManager.is_server():
+		# Der Client wartet nicht selbst die Breach-Gnadenfrist ab - er
+		# uebernimmt structure_state 1:1 aus dem Server-Snapshot.
+		return
 	if structure_state == GameEnums.StructureState.COLLAPSED:
 		breach_countdown -= delta
 		if breach_countdown <= 0.0:
@@ -67,3 +71,11 @@ func _update_collision_for_state() -> void:
 	if _static_body == null:
 		return
 	_static_body.collision_layer = 0 if structure_state == GameEnums.StructureState.BREACHED else 1
+
+func apply_network_snapshot(fields: Dictionary) -> void:
+	super.apply_network_snapshot(fields)
+	if fields.has("current_integrity"):
+		current_integrity = fields["current_integrity"]
+	if fields.has("structure_state"):
+		structure_state = fields["structure_state"]
+		_update_collision_for_state()

@@ -26,6 +26,7 @@ extends SiegeEntity
 @export var scout_vision_multiplier: float = 1.5
 
 @export var home_role: GameEnums.Role = GameEnums.Role.BUILDER
+@export var player_order_hold_seconds: float = 20.0
 
 var role: GameEnums.Role = GameEnums.Role.BUILDER
 var ai_state: GameEnums.AIState = GameEnums.AIState.IDLE
@@ -38,12 +39,17 @@ var _decision_timer: float = 0.0
 var _movement_target = null # Vector3 oder null
 var _movement_stop_distance: float = 0.5
 
+var _has_player_order: bool = false
+var _player_order_target: Vector3 = Vector3.ZERO
+var _player_order_timer: float = 0.0
+
 func _ready() -> void:
 	super._ready()
 	role = home_role
 
 func _process(delta: float) -> void:
 	if not NetworkManager.is_server():
+		_interpolate_network_position(delta)
 		return
 	if not stats.is_alive():
 		_die()
@@ -76,6 +82,10 @@ func _run_decision_cycle() -> void:
 		ai_state = GameEnums.AIState.CAUTIOUS
 		return
 
+	if _has_player_order:
+		_run_player_order_cycle()
+		return
+
 	match role:
 		GameEnums.Role.SOLDIER:
 			_run_soldier_cycle()
@@ -100,6 +110,26 @@ func _is_too_dangerous_here() -> bool:
 	var normalized_danger := TacticalIntelHub.get_normalized_danger_near(global_position)
 	var threshold: float = GameEnums.RISK_THRESHOLDS[risk_tolerance]
 	return normalized_danger > threshold
+
+## --- Spielerbefehl: hat Vorrang vor autonomem Verhalten, laeuft ab --------
+
+## Nur vom Server aufzurufen (CommandBridge validiert vorher Fraktionsrecht).
+func issue_move_order(target_position: Vector3) -> void:
+	_has_player_order = true
+	_player_order_target = target_position
+	_player_order_timer = player_order_hold_seconds
+	_movement_target = target_position
+	_movement_stop_distance = arrival_distance
+
+func _run_player_order_cycle() -> void:
+	ai_state = GameEnums.AIState.ACTING
+	_movement_target = _player_order_target
+	_movement_stop_distance = arrival_distance
+	_player_order_timer -= decision_interval
+	if global_position.distance_to(_player_order_target) <= arrival_distance or _player_order_timer <= 0.0:
+		_has_player_order = false
+		_movement_target = null
+		ai_state = GameEnums.AIState.IDLE
 
 ## --- Baumeister: sammeln & reparieren -----------------------------------
 

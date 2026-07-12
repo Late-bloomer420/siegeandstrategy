@@ -9,16 +9,59 @@ extends Node3D
 @onready var _siege_engine: SiegeEngine = $TestSiegeEngine
 
 var _log_timer: float = 0.0
+var _is_client_harness: bool = false
+var _move_command_sent: bool = false
+var _time_since_start: float = 0.0
 
 func _ready() -> void:
-	NetworkManager.host_game()
-	print("=== Siege & Strategy Online - Dev Sandbox ===")
-	print("Registrierte Entities: %d" % GameState.get_entity_count())
-	for id in GameState.get_all_entity_ids():
-		var entity: SiegeEntity = GameState.get_entity(id)
-		print(" - [%d] %s (Fraktion: %s)" % [id, entity.name, GameEnums.Faction.keys()[entity.faction]])
+	var args := OS.get_cmdline_user_args()
+	if "--client" in args:
+		_is_client_harness = true
+		NetworkManager.join_game("127.0.0.1")
+		print("=== Siege & Strategy Online - Client-Harness ===")
+	else:
+		NetworkManager.host_game()
+		print("=== Siege & Strategy Online - Dev Sandbox (Server) ===")
+		print("Registrierte Entities: %d" % GameState.get_entity_count())
+		for id in GameState.get_all_entity_ids():
+			var entity: SiegeEntity = GameState.get_entity(id)
+			print(" - [%d] %s (Fraktion: %s)" % [id, entity.name, GameEnums.Faction.keys()[entity.faction]])
 
 func _process(delta: float) -> void:
+	_time_since_start += delta
+
+	if _is_client_harness:
+		_process_client(delta)
+	else:
+		_process_server(delta)
+
+func _process_client(_delta: float) -> void:
+	# Command-Test: gleich nach Verbindungsaufbau schickt der Client einen
+	# Bewegungsbefehl fuer den HIGH-Risk-Soldaten (ignoriert Cautious-Checks
+	# weitgehend, daher ein sauberer Beleg fuer den Command-Pfad selbst statt
+	# fuer die RiskTolerance-Interaktion) - reiner Intent, keine lokale
+	# Zustandsaenderung. entity_id ist auf Client und Server gleich, da
+	# main.tscn auf beiden Seiten identisch instanziert wird.
+	if not _move_command_sent and _time_since_start >= 0.5 and NetworkManager.is_client():
+		_move_command_sent = true
+		var target := _soldier_npc.global_position + Vector3(-6, 0, 2)
+		print("[client] Sende Move-Command fuer Soldat #%d -> %s" % [_soldier_npc.entity_id, target])
+		CommandBridge.request_move(_soldier_npc.entity_id, target)
+
+	_log_timer -= _delta
+	if _log_timer <= 0.0:
+		_log_timer = 1.0
+		var sector := TacticalIntelHub.sector_of(_enemy_scout.global_position)
+		print("[client] Soldat-Pos(lokal)=%s | Mauer(lokal): %.1f/%.1f Zustand=%s | Scout-Sektor Danger(norm)=%.2f Status=%s" % [
+			_soldier_npc.global_position,
+			_test_wall.current_integrity,
+			_test_wall.max_integrity - _test_wall.permanent_wear,
+			GameEnums.StructureState.keys()[_test_wall.structure_state],
+			TacticalIntelHub.get_normalized_danger(sector),
+			GameEnums.IntelStatus.keys()[TacticalIntelHub.get_intel_status(sector)],
+		])
+
+func _process_server(delta: float) -> void:
 	_log_timer -= delta
 	if _log_timer <= 0.0:
 		_log_timer = 1.0
@@ -43,6 +86,10 @@ func _process(delta: float) -> void:
 		var target_name: String = target.name if target else "-"
 		var target_hp: float = target.stats.current_health if target else -1.0
 		print("[soldier] Scout am Leben: %s | Soldat-Ziel: %s (HP %.1f)" % [scout_alive, target_name, target_hp])
+		print("[net] Verbundene Peers: %d | Soldat-Pos(Server): %s" % [
+			multiplayer.get_peers().size(),
+			_soldier_npc.global_position,
+		])
 
 func _get_siege_engine_status() -> String:
 	if _siege_engine.target_structure == null:
