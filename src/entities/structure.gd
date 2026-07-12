@@ -8,16 +8,52 @@ extends SiegeEntity
 @export var max_integrity: float = 500.0
 @export var current_integrity: float = 500.0
 @export var permanent_wear: float = 0.0
+@export var breach_grace_seconds: float = 15.0
+
+var structure_state: GameEnums.StructureState = GameEnums.StructureState.INTACT
+var breach_countdown: float = 0.0
+
+func _process(delta: float) -> void:
+	if structure_state == GameEnums.StructureState.COLLAPSED:
+		breach_countdown -= delta
+		if breach_countdown <= 0.0:
+			structure_state = GameEnums.StructureState.BREACHED
 
 func damage_integrity(amount: float) -> void:
 	current_integrity = max(0.0, current_integrity - amount)
+	_update_state_after_integrity_change()
 
 func repair(amount: float) -> void:
 	var effective_max := max_integrity - permanent_wear
+	var was_collapsed := structure_state == GameEnums.StructureState.COLLAPSED
 	current_integrity = min(effective_max, current_integrity + amount)
+	if was_collapsed and current_integrity > 0.0:
+		breach_countdown = 0.0
+	_update_state_after_integrity_change()
 
 func register_destructive_event(wear_amount: float) -> void:
-	permanent_wear += wear_amount
+	permanent_wear = min(max_integrity, permanent_wear + wear_amount)
+	current_integrity = min(current_integrity, max_integrity - permanent_wear)
+	_update_state_after_integrity_change()
 
 func is_intact() -> bool:
-	return current_integrity > 0.0
+	return structure_state != GameEnums.StructureState.BREACHED
+
+func integrity_ratio() -> float:
+	var effective_max := maxf(1.0, max_integrity - permanent_wear)
+	return clampf(current_integrity / effective_max, 0.0, 1.0)
+
+func is_passable_for_attackers() -> bool:
+	return structure_state == GameEnums.StructureState.BREACHED
+
+func _update_state_after_integrity_change() -> void:
+	if structure_state == GameEnums.StructureState.BREACHED:
+		return
+	if current_integrity <= 0.0:
+		if structure_state != GameEnums.StructureState.COLLAPSED:
+			breach_countdown = breach_grace_seconds
+		structure_state = GameEnums.StructureState.COLLAPSED
+	elif current_integrity < max_integrity - permanent_wear:
+		structure_state = GameEnums.StructureState.DAMAGED
+	else:
+		structure_state = GameEnums.StructureState.INTACT

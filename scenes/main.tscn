@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scenes/main.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/entities/npc.tscn" id="2_npc"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/entities/resource_stockpile.tscn" id="4_stockpile"]
 [ext_resource type="PackedScene" path="res://scenes/entities/patrol_dummy.tscn" id="5_patrol_dummy"]
 [ext_resource type="Script" path="res://src/systems/intel_debug_overlay.gd" id="6_intel_overlay"]
+[ext_resource type="PackedScene" path="res://scenes/entities/siege_engine.tscn" id="7_engine"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
 size = Vector3(50, 0.5, 50)
@@ -36,6 +37,7 @@ risk_tolerance = 0
 
 [node name="TestWallSegment" parent="." instance=ExtResource("3_structure")]
 position = Vector3(3, 0, 0)
+faction = 1
 current_integrity = 200.0
 
 [node name="TestStockpile" parent="." instance=ExtResource("4_stockpile")]
@@ -45,6 +47,9 @@ position = Vector3(0, 0, -3)
 position = Vector3(8, 0, 0)
 patrol_distance = 14.0
 unit_class = 1
+
+[node name="TestSiegeEngine" parent="." instance=ExtResource("7_engine")]
+position = Vector3(14, 0, 2)
 
 [node name="IntelDebugOverlay" type="Node3D" parent="."]
 script = ExtResource("6_intel_overlay")

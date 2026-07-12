@@ -6,6 +6,7 @@ enum RiskTolerance { LOW, MEDIUM, HIGH }
 enum AIState { IDLE, PERCEIVING, EVALUATING, ACTING, CAUTIOUS }
 enum UnitClass { INFANTRY, RANGED, SIEGE_WEAPON }
 enum IntelStatus { UNKNOWN, GHOST, LIVE }
+enum StructureState { INTACT, DAMAGED, COLLAPSED, BREACHED }
 
 const RISK_THRESHOLDS := {
 	RiskTolerance.LOW: 0.2,

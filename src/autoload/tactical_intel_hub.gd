@@ -21,6 +21,9 @@ const DANGER_WEIGHTS := {
 	GameEnums.UnitClass.SIEGE_WEAPON: 4.0,
 }
 
+const CRITICAL_STRUCTURE_DANGER: float = 6.0
+const CRITICAL_STRUCTURE_DANGER_TIMEOUT: float = 6.0
+
 var _sectors: Dictionary = {} # Vector2i -> SectorIntel
 var _elapsed_time: float = 0.0
 
@@ -35,19 +38,39 @@ func report_sighting(entity: Variant, observer_faction: GameEnums.Faction) -> vo
 	if not GameEnums.is_hostile(entity.faction, observer_faction):
 		return
 	var sector := sector_of(entity.global_position)
+	_report_threat(sector, entity.entity_id, entity.unit_class, entity.faction, entity.global_position)
+
+func report_enemy_spotted(entity: Variant, observer_faction: GameEnums.Faction) -> void:
+	report_sighting(entity, observer_faction)
+
+func reportEnemySpotted(entity: Variant, observer_faction: GameEnums.Faction) -> void:
+	report_enemy_spotted(entity, observer_faction)
+
+func report_structure_under_attack(structure: Structure, attacker: SiegeEntity, observer_faction: GameEnums.Faction) -> void:
+	if not GameEnums.is_hostile(attacker.faction, observer_faction):
+		return
+	var sector := sector_of(structure.global_position)
+	_report_threat(sector, attacker.entity_id, attacker.unit_class, attacker.faction, attacker.global_position)
+	if structure.integrity_ratio() < 0.25:
+		var intel: SectorIntel = _sectors.get(sector)
+		if intel:
+			intel.raise_danger_override(CRITICAL_STRUCTURE_DANGER, _elapsed_time + CRITICAL_STRUCTURE_DANGER_TIMEOUT)
+			intel.recompute_danger(DANGER_WEIGHTS, _elapsed_time)
+
+func _report_threat(sector: Vector2i, entity_id: int, unit_class: GameEnums.UnitClass, faction: GameEnums.Faction, position: Vector3) -> void:
 	var intel: SectorIntel = _sectors.get(sector)
 	if intel == null:
 		intel = SectorIntel.new()
 		_sectors[sector] = intel
 
-	intel.known_threats[entity.entity_id] = {
-		"unit_class": entity.unit_class,
-		"faction": entity.faction,
-		"position": entity.global_position,
+	intel.known_threats[entity_id] = {
+		"unit_class": unit_class,
+		"faction": faction,
+		"position": position,
 		"last_seen": _elapsed_time,
 	}
 	intel.last_contact_time = _elapsed_time
-	intel.recompute_danger(DANGER_WEIGHTS)
+	intel.recompute_danger(DANGER_WEIGHTS, _elapsed_time)
 
 func get_intel_status(sector: Vector2i) -> GameEnums.IntelStatus:
 	var intel: SectorIntel = _sectors.get(sector)
@@ -96,4 +119,4 @@ func _decay_sectors() -> void:
 		if intel.known_threats.is_empty():
 			_sectors.erase(sector)
 		else:
-			intel.recompute_danger(DANGER_WEIGHTS)
+			intel.recompute_danger(DANGER_WEIGHTS, _elapsed_time)
