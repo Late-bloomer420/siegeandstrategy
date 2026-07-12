@@ -14,6 +14,9 @@ extends SiegeEntity
 @export var decision_interval: float = 1.0
 @export var arrival_distance: float = 0.5
 
+@export var unit_class: GameEnums.UnitClass = GameEnums.UnitClass.INFANTRY
+@export var vision_range: float = 15.0
+
 var ai_state: GameEnums.AIState = GameEnums.AIState.IDLE
 
 var _goal_structure: Structure = null
@@ -31,6 +34,7 @@ func _process(delta: float) -> void:
 
 func _run_decision_cycle() -> void:
 	ai_state = GameEnums.AIState.PERCEIVING
+	_scan_for_hostiles()
 	var damaged := _perceive_damaged_structures()
 	var stockpiles := _perceive_stockpiles()
 
@@ -58,6 +62,18 @@ func _perceive_stockpiles() -> Array[ResourceStockpile]:
 		if entity is ResourceStockpile and entity.inventory.get_total_amount(GameEnums.ItemType.STONE) > 0 and global_position.distance_to(entity.global_position) <= perception_radius:
 			result.append(entity)
 	return result
+
+func _scan_for_hostiles() -> void:
+	for id in GameState.get_all_entity_ids():
+		var entity: Variant = GameState.get_entity(id)
+		if entity == self or entity == null:
+			continue
+		if not ("unit_class" in entity):
+			continue
+		if not GameEnums.is_hostile(entity.faction, faction):
+			continue
+		if global_position.distance_to(entity.global_position) <= vision_range:
+			TacticalIntelHub.report_sighting(entity, faction)
 
 func _is_damaged(structure: Structure) -> bool:
 	return structure.is_intact() and structure.current_integrity < structure.max_integrity - structure.permanent_wear

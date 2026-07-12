@@ -2,6 +2,7 @@ extends Node3D
 
 @onready var _test_npc: NPC = $TestNPC
 @onready var _test_wall: Structure = $TestWallSegment
+@onready var _enemy_scout: PatrolDummy = $TestEnemyScout
 
 var _log_timer: float = 0.0
 
@@ -23,3 +24,7 @@ func _process(delta: float) -> void:
 			_test_wall.current_integrity,
 			_test_wall.max_integrity - _test_wall.permanent_wear,
 		])
+		var sector := TacticalIntelHub.sector_of(_enemy_scout.global_position)
+		var status: String = GameEnums.IntelStatus.keys()[TacticalIntelHub.get_intel_status(sector)]
+		var danger: float = TacticalIntelHub.get_danger_level(sector)
+		print("[intel] Scout-Sektor %s: Status=%s Danger=%.1f" % [sector, status, danger])

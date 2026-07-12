@@ -1,0 +1,80 @@
+extends Node
+
+## Aggregiert Sichtkontakte zu einem taktischen Lagebild pro Sektor.
+## Keine Allwissenheit: die God-View zeigt nur, was aktiv gemeldet wurde,
+## und diese Information veraltet mit der Zeit (Live -> Ghost -> vergessen).
+##
+## _elapsed_time (nicht Time.get_ticks_msec) treibt das Altern an, damit das
+## Verhalten mit --fixed-fps deterministisch simulierbar und testbar bleibt.
+
+const CELL_SIZE: float = 5.0
+const LIVE_TIMEOUT: float = 2.0
+const GHOST_TIMEOUT: float = 30.0
+
+const DANGER_WEIGHTS := {
+	GameEnums.UnitClass.INFANTRY: 1.0,
+	GameEnums.UnitClass.RANGED: 2.0,
+	GameEnums.UnitClass.SIEGE_WEAPON: 4.0,
+}
+
+var _sectors: Dictionary = {} # Vector2i -> SectorIntel
+var _elapsed_time: float = 0.0
+
+func _process(delta: float) -> void:
+	_elapsed_time += delta
+	_decay_sectors()
+
+func sector_of(world_position: Vector3) -> Vector2i:
+	return Vector2i(floori(world_position.x / CELL_SIZE), floori(world_position.z / CELL_SIZE))
+
+func report_sighting(entity: Variant, observer_faction: GameEnums.Faction) -> void:
+	if not GameEnums.is_hostile(entity.faction, observer_faction):
+		return
+	var sector := sector_of(entity.global_position)
+	var intel: SectorIntel = _sectors.get(sector)
+	if intel == null:
+		intel = SectorIntel.new()
+		_sectors[sector] = intel
+
+	intel.known_threats[entity.entity_id] = {
+		"unit_class": entity.unit_class,
+		"faction": entity.faction,
+		"position": entity.global_position,
+		"last_seen": _elapsed_time,
+	}
+	intel.last_contact_time = _elapsed_time
+	intel.recompute_danger(DANGER_WEIGHTS)
+
+func get_intel_status(sector: Vector2i) -> GameEnums.IntelStatus:
+	var intel: SectorIntel = _sectors.get(sector)
+	if intel == null:
+		return GameEnums.IntelStatus.UNKNOWN
+	if _elapsed_time - intel.last_contact_time <= LIVE_TIMEOUT:
+		return GameEnums.IntelStatus.LIVE
+	return GameEnums.IntelStatus.GHOST
+
+func get_danger_level(sector: Vector2i) -> float:
+	var intel: SectorIntel = _sectors.get(sector)
+	return intel.danger_level if intel else 0.0
+
+func get_sector_composition(sector: Vector2i) -> Dictionary:
+	var intel: SectorIntel = _sectors.get(sector)
+	return intel.get_composition() if intel else {}
+
+func get_active_sectors() -> Array:
+	return _sectors.keys()
+
+func _decay_sectors() -> void:
+	for sector in _sectors.keys():
+		var intel: SectorIntel = _sectors[sector]
+		var stale_ids: Array = []
+		for entity_id in intel.known_threats.keys():
+			var threat: Dictionary = intel.known_threats[entity_id]
+			if _elapsed_time - threat.last_seen > GHOST_TIMEOUT:
+				stale_ids.append(entity_id)
+		for entity_id in stale_ids:
+			intel.known_threats.erase(entity_id)
+		if intel.known_threats.is_empty():
+			_sectors.erase(sector)
+		else:
+			intel.recompute_danger(DANGER_WEIGHTS)

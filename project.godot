@@ -19,3 +19,4 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 GameState="*res://src/autoload/game_state.gd"
 NetworkManager="*res://src/autoload/network_manager.gd"
+TacticalIntelHub="*res://src/autoload/tactical_intel_hub.gd"
