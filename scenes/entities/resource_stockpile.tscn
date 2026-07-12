@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/entities/resource_stockpile.gd" id="1_script"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_stockpile"]
+top_radius = 0.8
+bottom_radius = 1.0
+height = 0.8
+
+[node name="ResourceStockpile" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.4, 0)
+mesh = SubResource("CylinderMesh_stockpile")
