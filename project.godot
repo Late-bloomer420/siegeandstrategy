@@ -1,0 +1,17 @@
+config_version=5
+
+[application]
+
+config/name="Siege & Strategy Online"
+config/description="Taktische Belagerungssimulation mit autonomen Agenten"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+GameState="*res://src/autoload/game_state.gd"
+NetworkManager="*res://src/autoload/network_manager.gd"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
