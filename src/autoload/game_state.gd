@@ -5,6 +5,7 @@ extends Node
 
 var _entities: Dictionary = {}
 var _next_id: int = 1
+var _alarm_active: bool = false
 
 func register_entity(entity: SiegeEntity) -> int:
 	var id := _next_id
@@ -23,3 +24,15 @@ func get_entity_count() -> int:
 
 func get_all_entity_ids() -> Array:
 	return _entities.keys()
+
+## Burgweiter Alarm: von TacticalIntelHub gesetzt, sobald irgendwo ein
+## Live-Sichtkontakt besteht. Bewohner mit einer Kampf-faehigen Rolle
+## reagieren darauf, indem sie zu ihrer Verteidigerrolle wechseln.
+func raise_alarm() -> void:
+	_alarm_active = true
+
+func clear_alarm() -> void:
+	_alarm_active = false
+
+func is_alarm_active() -> bool:
+	return _alarm_active

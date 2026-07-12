@@ -13,11 +13,14 @@ extends SiegeEntity
 var structure_state: GameEnums.StructureState = GameEnums.StructureState.INTACT
 var breach_countdown: float = 0.0
 
+@onready var _static_body: StaticBody3D = get_node_or_null("StaticBody3D")
+
 func _process(delta: float) -> void:
 	if structure_state == GameEnums.StructureState.COLLAPSED:
 		breach_countdown -= delta
 		if breach_countdown <= 0.0:
 			structure_state = GameEnums.StructureState.BREACHED
+			_update_collision_for_state()
 
 func damage_integrity(amount: float) -> void:
 	current_integrity = max(0.0, current_integrity - amount)
@@ -57,3 +60,10 @@ func _update_state_after_integrity_change() -> void:
 		structure_state = GameEnums.StructureState.DAMAGED
 	else:
 		structure_state = GameEnums.StructureState.INTACT
+	_update_collision_for_state()
+
+## Eine durchbrochene Mauer blockiert weder Angreifer-Wege noch Sichtlinien mehr.
+func _update_collision_for_state() -> void:
+	if _static_body == null:
+		return
+	_static_body.collision_layer = 0 if structure_state == GameEnums.StructureState.BREACHED else 1

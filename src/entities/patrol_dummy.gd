@@ -15,6 +15,10 @@ var _direction: float = 1.0
 func _process(delta: float) -> void:
 	if not NetworkManager.is_server():
 		return
+	if not stats.is_alive():
+		LootContainer.spawn_from(self)
+		queue_free()
+		return
 	var step: float = patrol_speed * delta * _direction
 	position.x += step
 	_traveled += absf(step)

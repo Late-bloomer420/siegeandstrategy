@@ -9,7 +9,7 @@ extends Node
 
 const CELL_SIZE: float = 5.0
 const LIVE_TIMEOUT: float = 2.0
-const GHOST_TIMEOUT: float = 30.0
+const GHOST_TIMEOUT: float = 120.0
 
 ## Referenzwert fuer "voll ausgelastete" Gefahr (z.B. 2 Belagerungswaffen +
 ## 2 Infanteristen). Dient nur zur Normalisierung fuer RiskTolerance-Vergleiche.
@@ -30,6 +30,19 @@ var _elapsed_time: float = 0.0
 func _process(delta: float) -> void:
 	_elapsed_time += delta
 	_decay_sectors()
+	_update_alarm_state()
+
+func _update_alarm_state() -> void:
+	if has_any_live_contact():
+		GameState.raise_alarm()
+	else:
+		GameState.clear_alarm()
+
+func has_any_live_contact() -> bool:
+	for sector in _sectors.keys():
+		if get_intel_status(sector) == GameEnums.IntelStatus.LIVE:
+			return true
+	return false
 
 func sector_of(world_position: Vector3) -> Vector2i:
 	return Vector2i(floori(world_position.x / CELL_SIZE), floori(world_position.z / CELL_SIZE))

@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tests/vision_sensor_test.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/entities/structure.tscn" id="2_structure"]
+
+[node name="VisionSensorTest" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Observer" type="Node3D" parent="."]
+position = Vector3(0, 0, 0)
+
+[node name="Wall" parent="." instance=ExtResource("2_structure")]
+position = Vector3(0, 0, 5)
+
+[node name="HostileBehindWall" type="Node3D" parent="."]
+position = Vector3(0, 0, 10)
+
+[node name="HostileVisible" type="Node3D" parent="."]
+position = Vector3(10, 0, 0)

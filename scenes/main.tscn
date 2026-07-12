@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scenes/main.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/entities/npc.tscn" id="2_npc"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/entities/patrol_dummy.tscn" id="5_patrol_dummy"]
 [ext_resource type="Script" path="res://src/systems/intel_debug_overlay.gd" id="6_intel_overlay"]
 [ext_resource type="PackedScene" path="res://scenes/entities/siege_engine.tscn" id="7_engine"]
+[ext_resource type="PackedScene" path="res://scenes/entities/outpost.tscn" id="8_outpost"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
 size = Vector3(50, 0.5, 50)
@@ -35,6 +36,12 @@ position = Vector3(-3.5, 0, 0)
 faction = 1
 risk_tolerance = 0
 
+[node name="TestSoldier" parent="." instance=ExtResource("2_npc")]
+position = Vector3(6, 0, 4)
+faction = 1
+home_role = 1
+risk_tolerance = 2
+
 [node name="TestWallSegment" parent="." instance=ExtResource("3_structure")]
 position = Vector3(3, 0, 0)
 faction = 1
@@ -46,10 +53,14 @@ position = Vector3(0, 0, -3)
 [node name="TestEnemyScout" parent="." instance=ExtResource("5_patrol_dummy")]
 position = Vector3(8, 0, 0)
 patrol_distance = 14.0
+patrol_speed = 2.0
 unit_class = 1
 
 [node name="TestSiegeEngine" parent="." instance=ExtResource("7_engine")]
 position = Vector3(14, 0, 2)
+
+[node name="TestOutpost" parent="." instance=ExtResource("8_outpost")]
+position = Vector3(18, 0, 5)
 
 [node name="IntelDebugOverlay" type="Node3D" parent="."]
 script = ExtResource("6_intel_overlay")
