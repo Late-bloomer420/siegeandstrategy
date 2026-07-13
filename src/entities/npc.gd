@@ -16,7 +16,9 @@ extends SiegeEntity
 @export var risk_tolerance: GameEnums.RiskTolerance = GameEnums.RiskTolerance.MEDIUM
 @export var perception_radius: float = 50.0
 @export var carry_capacity: int = 20
-@export var gather_amount: int = 20
+@export var gather_amount: int = 5
+@export var harvest_tick_seconds: float = 2.0
+@export var repair_stone_cost: int = 20
 @export var repair_per_tick: float = 15.0
 @export var decision_interval: float = 1.0
 @export var arrival_distance: float = 0.5
@@ -32,9 +34,11 @@ var role: GameEnums.Role = GameEnums.Role.BUILDER
 var ai_state: GameEnums.AIState = GameEnums.AIState.IDLE
 
 var _goal_structure: Structure = null
-var _goal_stockpile: ResourceStockpile = null
+var _goal_stockpile: StockpileEntity = null
+var _goal_resource_node: ResourceNode = null
 var _combat_target: Variant = null
 var _decision_timer: float = 0.0
+var _harvest_timer: float = 0.0
 
 var _movement_target = null # Vector3 oder null
 var _movement_stop_distance: float = 0.5
@@ -67,8 +71,19 @@ func set_role(new_role: GameEnums.Role) -> void:
 	role = new_role
 	_goal_structure = null
 	_goal_stockpile = null
+	_goal_resource_node = null
 	_combat_target = null
 	_movement_target = null
+	_harvest_timer = 0.0
+
+## Dauerhafte Umwidmung (Burg-Register/Mikro-Tab): anders als set_role()
+## veraendert das auch home_role, damit die Zuweisung einen Alarmzyklus
+## ueberlebt - ein zur Garnison abkommandierter Bewohner bleibt Soldat, auch
+## nachdem der Alarm vorbei ist, statt auf die alte Rolle zurueckzufallen.
+func assign_home_role(new_role: GameEnums.Role) -> void:
+	home_role = new_role
+	if not GameState.is_alarm_active():
+		set_role(new_role)
 
 func _run_decision_cycle() -> void:
 	ai_state = GameEnums.AIState.PERCEIVING
@@ -91,6 +106,10 @@ func _run_decision_cycle() -> void:
 			_run_soldier_cycle()
 		GameEnums.Role.SCOUT:
 			_run_scout_cycle()
+		GameEnums.Role.TRAINEE:
+			_run_trainee_cycle()
+		GameEnums.Role.GATHERER, GameEnums.Role.PEASANT:
+			_run_harvester_cycle()
 		_:
 			_run_builder_cycle()
 
@@ -131,10 +150,126 @@ func _run_player_order_cycle() -> void:
 		_movement_target = null
 		ai_state = GameEnums.AIState.IDLE
 
-## --- Baumeister: sammeln & reparieren -----------------------------------
+## --- Harvester: Rohstoffquelle -> Inventar -> Lager ----------------------
+
+func _run_harvester_cycle() -> void:
+	_validate_harvest_targets()
+
+	if _carried_resource_total() >= carry_capacity:
+		_goal_resource_node = null
+
+	if _carried_resource_total() > 0 and _goal_stockpile == null:
+		_goal_stockpile = _closest_stockpile()
+
+	if _goal_stockpile:
+		# MOVING_TO_STOCKPILE -> DEPOSITING: volle oder teilweise Ladung zentral abgeben.
+		ai_state = GameEnums.AIState.MOVING_TO_STOCKPILE
+		_movement_target = _goal_stockpile.global_position
+		_movement_stop_distance = arrival_distance
+		if global_position.distance_to(_goal_stockpile.global_position) <= arrival_distance:
+			ai_state = GameEnums.AIState.DEPOSITING
+			_deposit_inventory(_goal_stockpile)
+		return
+
+	if _goal_resource_node == null:
+		# SEEK_RESOURCE: nur Quellen akzeptieren, deren Sektor zur Risikotoleranz passt.
+		ai_state = GameEnums.AIState.SEEK_RESOURCE
+		_goal_resource_node = _closest_safe_resource_node()
+
+	if _goal_resource_node == null:
+		_movement_target = null
+		ai_state = GameEnums.AIState.IDLE
+		return
+
+	if _is_resource_node_too_dangerous(_goal_resource_node):
+		# Gefahr am Zielsektor ist zu hoch: Auftrag abbrechen und defensiv warten.
+		_goal_resource_node = null
+		_movement_target = null
+		ai_state = GameEnums.AIState.CAUTIOUS
+		return
+
+	ai_state = GameEnums.AIState.MOVING_TO_NODE
+	_movement_target = _goal_resource_node.global_position
+	_movement_stop_distance = arrival_distance
+	if global_position.distance_to(_goal_resource_node.global_position) <= arrival_distance:
+		ai_state = GameEnums.AIState.GATHERING
+		_harvest_from(_goal_resource_node)
+
+func _validate_harvest_targets() -> void:
+	if _goal_resource_node and (not is_instance_valid(_goal_resource_node) or not _goal_resource_node.has_resources()):
+		_goal_resource_node = null
+		_harvest_timer = 0.0
+	if _goal_stockpile and not is_instance_valid(_goal_stockpile):
+		_goal_stockpile = null
+
+func _closest_safe_resource_node() -> ResourceNode:
+	var best: ResourceNode = null
+	var best_dist := INF
+	for id in GameState.get_all_entity_ids():
+		var entity := GameState.get_entity(id)
+		if not (entity is ResourceNode) or not entity.has_resources():
+			continue
+		if _is_resource_node_too_dangerous(entity):
+			continue
+		var d: float = global_position.distance_to(entity.global_position)
+		if d <= perception_radius and d < best_dist:
+			best_dist = d
+			best = entity
+	return best
+
+func _is_resource_node_too_dangerous(node: ResourceNode) -> bool:
+	var sector := TacticalIntelHub.sector_of(node.global_position)
+	var danger := TacticalIntelHub.get_normalized_danger(sector)
+	return danger > GameEnums.RISK_THRESHOLDS[risk_tolerance]
+
+func _harvest_from(node: ResourceNode) -> void:
+	_harvest_timer -= decision_interval
+	if _harvest_timer > 0.0:
+		return
+	_harvest_timer = harvest_tick_seconds
+
+	var space: int = carry_capacity - _carried_resource_total()
+	if space <= 0:
+		_goal_resource_node = null
+		return
+	var harvested := node.harvest(min(gather_amount, space))
+	if harvested <= 0:
+		_goal_resource_node = null
+		return
+	inventory.add_item(node.resource_type, harvested)
+	if _carried_resource_total() >= carry_capacity:
+		_goal_resource_node = null
+		_goal_stockpile = _closest_stockpile()
+
+func _deposit_inventory(stockpile: StockpileEntity) -> void:
+	for item_type in [GameEnums.ItemType.STONE, GameEnums.ItemType.WOOD]:
+		var amount := inventory.get_total_amount(item_type)
+		if amount > 0:
+			stockpile.deposit_from(inventory, item_type, amount)
+	if _carried_resource_total() <= 0:
+		_goal_stockpile = null
+		_movement_target = null
+
+func _carried_resource_total() -> int:
+	return inventory.get_total_amount(GameEnums.ItemType.STONE) + inventory.get_total_amount(GameEnums.ItemType.WOOD)
+
+func _closest_stockpile() -> StockpileEntity:
+	var best: StockpileEntity = null
+	var best_dist := INF
+	for id in GameState.get_all_entity_ids():
+		var entity := GameState.get_entity(id)
+		if not (entity is StockpileEntity):
+			continue
+		var d: float = global_position.distance_to(entity.global_position)
+		if d <= perception_radius and d < best_dist:
+			best_dist = d
+			best = entity
+	return best
+
+## --- Baumeister: Ressourcen holen & reparieren ---------------------------
 
 func _run_builder_cycle() -> void:
-	ai_state = GameEnums.AIState.ACTING
+	_validate_builder_targets()
 	var damaged := _perceive_damaged_structures()
 	var stockpiles := _perceive_stockpiles()
 	_evaluate(damaged, stockpiles)
@@ -152,22 +287,24 @@ func _perceive_damaged_structures() -> Array[Structure]:
 			result.append(entity)
 	return result
 
-func _perceive_stockpiles() -> Array[ResourceStockpile]:
-	var result: Array[ResourceStockpile] = []
+func _perceive_stockpiles() -> Array[StockpileEntity]:
+	var result: Array[StockpileEntity] = []
 	for id in GameState.get_all_entity_ids():
 		var entity := GameState.get_entity(id)
-		if entity is ResourceStockpile and entity.inventory.get_total_amount(GameEnums.ItemType.STONE) > 0 and global_position.distance_to(entity.global_position) <= perception_radius:
+		if entity is StockpileEntity and _stockpile_has_builder_material(entity) and global_position.distance_to(entity.global_position) <= perception_radius:
 			result.append(entity)
 	return result
 
 func _is_damaged(structure: Structure) -> bool:
 	return structure.is_intact() and structure.current_integrity < structure.max_integrity - structure.permanent_wear
 
-func _evaluate(damaged: Array[Structure], stockpiles: Array[ResourceStockpile]) -> void:
+func _evaluate(damaged: Array[Structure], stockpiles: Array[StockpileEntity]) -> void:
 	# Laufenden Auftrag beibehalten, solange er noch sinnvoll ausfuehrbar ist.
-	if _goal_structure and _is_damaged(_goal_structure) and inventory.get_total_amount(GameEnums.ItemType.STONE) > 0:
+	if _goal_structure and _is_damaged(_goal_structure) and _has_repair_materials():
+		ai_state = GameEnums.AIState.MOVING_TO_REPAIR
 		return
-	if _goal_stockpile and _goal_stockpile.inventory.get_total_amount(GameEnums.ItemType.STONE) > 0 and inventory.get_total_amount(GameEnums.ItemType.STONE) < carry_capacity:
+	if _goal_stockpile and _stockpile_has_builder_material(_goal_stockpile) and not _has_repair_materials():
+		ai_state = GameEnums.AIState.FETCH_RESOURCES
 		return
 
 	_goal_structure = null
@@ -176,10 +313,12 @@ func _evaluate(damaged: Array[Structure], stockpiles: Array[ResourceStockpile]) 
 	if damaged.is_empty():
 		return
 
-	if inventory.get_total_amount(GameEnums.ItemType.STONE) > 0:
+	if _has_repair_materials():
 		_goal_structure = _closest(damaged)
+		ai_state = GameEnums.AIState.MOVING_TO_REPAIR
 	elif not stockpiles.is_empty():
 		_goal_stockpile = _closest(stockpiles)
+		ai_state = GameEnums.AIState.FETCH_RESOURCES
 
 func _current_work_target_position():
 	if _goal_stockpile:
@@ -190,28 +329,55 @@ func _current_work_target_position():
 
 func _try_perform_work_at_goal() -> void:
 	if _goal_stockpile and global_position.distance_to(_goal_stockpile.global_position) <= arrival_distance:
-		_gather_from(_goal_stockpile)
+		_fetch_repair_materials(_goal_stockpile)
 	elif _goal_structure and global_position.distance_to(_goal_structure.global_position) <= arrival_distance:
+		ai_state = GameEnums.AIState.REPAIRING
 		_repair(_goal_structure)
 
-func _gather_from(stockpile: ResourceStockpile) -> void:
-	var space: int = carry_capacity - inventory.get_total_amount(GameEnums.ItemType.STONE)
-	if space <= 0:
+func _validate_builder_targets() -> void:
+	if _goal_structure and (not is_instance_valid(_goal_structure) or not _is_damaged(_goal_structure)):
+		_goal_structure = null
+	if _goal_stockpile and (not is_instance_valid(_goal_stockpile) or not _stockpile_has_builder_material(_goal_stockpile)):
+		_goal_stockpile = null
+
+func _stockpile_has_builder_material(stockpile: StockpileEntity) -> bool:
+	return stockpile.inventory.get_total_amount(GameEnums.ItemType.STONE) > 0 or stockpile.inventory.get_total_amount(GameEnums.ItemType.WOOD) > 0
+
+func _has_repair_materials() -> bool:
+	return _repair_resource_type(inventory) != -1
+
+func _repair_resource_type(source_inventory: Inventory) -> int:
+	if source_inventory.get_total_amount(GameEnums.ItemType.STONE) >= repair_stone_cost:
+		return GameEnums.ItemType.STONE
+	if source_inventory.get_total_amount(GameEnums.ItemType.WOOD) >= repair_stone_cost:
+		return GameEnums.ItemType.WOOD
+	return -1
+
+func _fetch_repair_materials(stockpile: StockpileEntity) -> void:
+	# FETCH_RESOURCES: Builder nimmt die Kosten vorab physisch aus dem Lager.
+	var resource_type := _repair_resource_type(stockpile.inventory)
+	if resource_type == -1:
 		return
-	var requested: int = min(gather_amount, space)
-	var taken := stockpile.inventory.remove_item(GameEnums.ItemType.STONE, requested)
-	inventory.add_item(GameEnums.ItemType.STONE, taken)
+	var missing: int = max(0, repair_stone_cost - inventory.get_total_amount(resource_type))
+	if missing > 0:
+		stockpile.withdraw_to(inventory, resource_type, missing)
+	if _has_repair_materials():
+		_goal_stockpile = null
+		_movement_target = null
 
 func _repair(structure: Structure) -> void:
-	var available: int = inventory.get_total_amount(GameEnums.ItemType.STONE)
-	if available <= 0:
+	var resource_type := _repair_resource_type(inventory)
+	if resource_type == -1:
+		_goal_stockpile = _closest_stockpile()
+		_goal_structure = structure if _is_damaged(structure) else null
+		ai_state = GameEnums.AIState.FETCH_RESOURCES
 		return
 	var effective_max: float = structure.max_integrity - structure.permanent_wear
 	var missing: float = effective_max - structure.current_integrity
-	var consumed: int = int(min(float(available), min(repair_per_tick, missing)))
+	var consumed: int = int(min(float(repair_stone_cost), min(repair_per_tick, missing)))
 	if consumed <= 0:
 		return
-	inventory.remove_item(GameEnums.ItemType.STONE, consumed)
+	inventory.remove_item(resource_type, consumed)
 	structure.repair(consumed)
 
 ## --- Soldat: Feinde in Reichweite abwehren -------------------------------
@@ -256,6 +422,14 @@ func _is_valid_combat_target(entity: Variant) -> bool:
 ## --- Kundschafter: keine Arbeit, nur erweiterte Wahrnehmung --------------
 
 func _run_scout_cycle() -> void:
+	_movement_target = null
+	ai_state = GameEnums.AIState.IDLE
+
+## --- Rekrut: steht am Uebungspfahl, blockiert fuer andere Aufgaben -------
+## Der eigentliche Stat-Zuwachs passiert im TrainingGround-Autoload, nicht
+## hier - der Entscheidungszyklus haelt den Rekruten nur von Arbeit/Kampf ab.
+
+func _run_trainee_cycle() -> void:
 	_movement_target = null
 	ai_state = GameEnums.AIState.IDLE
 

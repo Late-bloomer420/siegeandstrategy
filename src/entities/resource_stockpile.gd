@@ -1,10 +1,5 @@
 class_name ResourceStockpile
-extends SiegeEntity
+extends StockpileEntity
 
-## Ein Lager, aus dem Traeger-NPCs Material fuer Reparaturen entnehmen.
-
-@export var starting_stone: int = 500
-
-func _ready() -> void:
-	super._ready()
-	inventory.add_item(GameEnums.ItemType.STONE, starting_stone)
+## Legacy-Name fuer bestehende Szenen/Tests. Die eigentliche Lager-Logik liegt
+## in StockpileEntity.

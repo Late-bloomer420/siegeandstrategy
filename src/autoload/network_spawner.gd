@@ -9,6 +9,8 @@ extends Node
 ## voller Logik). Der Client bekommt stattdessen immer PROXY_SCENE.
 const SERVER_SCENES := {
 	"loot_container": preload("res://scenes/entities/loot_container.tscn"),
+	"resource_node": preload("res://scenes/entities/resource_node.tscn"),
+	"stockpile": preload("res://scenes/entities/resource_stockpile.tscn"),
 }
 const PROXY_SCENE: PackedScene = preload("res://scenes/entities/entity_proxy.tscn")
 
