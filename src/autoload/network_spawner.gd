@@ -9,6 +9,7 @@ extends Node
 ## voller Logik). Der Client bekommt stattdessen immer PROXY_SCENE.
 const SERVER_SCENES := {
 	"loot_container": preload("res://scenes/entities/loot_container.tscn"),
+	"npc": preload("res://scenes/entities/npc.tscn"),
 	"resource_node": preload("res://scenes/entities/resource_node.tscn"),
 	"stockpile": preload("res://scenes/entities/resource_stockpile.tscn"),
 }
@@ -16,7 +17,7 @@ const PROXY_SCENE: PackedScene = preload("res://scenes/entities/entity_proxy.tsc
 
 var _spawned_types: Dictionary = {} # network_id -> entity_type (nur Server, fuer Late-Join-Replay)
 
-func spawn_networked(entity_type: String, position: Vector3) -> SiegeEntity:
+func spawn_networked(entity_type: String, position: Vector3, properties: Dictionary = {}) -> SiegeEntity:
 	if not NetworkManager.is_server():
 		return null
 	var scene: PackedScene = SERVER_SCENES.get(entity_type)
@@ -24,6 +25,7 @@ func spawn_networked(entity_type: String, position: Vector3) -> SiegeEntity:
 		push_error("NetworkSpawner: unbekannter entity_type '%s'" % entity_type)
 		return null
 	var instance: SiegeEntity = scene.instantiate()
+	_apply_spawn_properties(instance, properties)
 	var id := GameState.reserve_next_id()
 	instance._network_assigned_id = id
 	get_tree().current_scene.add_child(instance)
@@ -31,6 +33,20 @@ func spawn_networked(entity_type: String, position: Vector3) -> SiegeEntity:
 	_spawned_types[id] = entity_type
 	_spawn_on_clients.rpc(entity_type, id, position)
 	return instance
+
+func spawn_entity(entity_type: String, position: Vector3, properties: Dictionary = {}) -> SiegeEntity:
+	return spawn_networked(entity_type, position, properties)
+
+func _apply_spawn_properties(instance: SiegeEntity, properties: Dictionary) -> void:
+	for key in properties.keys():
+		if _has_property(instance, key):
+			instance.set(key, properties[key])
+
+func _has_property(instance: Object, property_name: String) -> bool:
+	for property in instance.get_property_list():
+		if property.get("name", "") == property_name:
+			return true
+	return false
 
 func despawn_networked(entity: SiegeEntity) -> void:
 	if not NetworkManager.is_server() or entity == null:

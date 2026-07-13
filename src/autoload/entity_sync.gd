@@ -27,6 +27,7 @@ var _sync_timer: float = 0.0
 
 func _ready() -> void:
 	NetworkManager.player_disconnected.connect(_on_player_disconnected)
+	TerrainManager.terrain_cell_changed.connect(_on_terrain_cell_changed)
 
 func _process(delta: float) -> void:
 	if not NetworkManager.is_server():
@@ -85,6 +86,12 @@ func send_full_snapshot_to(peer_id: int) -> void:
 func _on_player_disconnected(peer_id: int) -> void:
 	_last_sent_per_peer.erase(peer_id)
 
+func _on_terrain_cell_changed(cell: Vector2i, height: int, terrain_type: GameEnums.TerrainCellType) -> void:
+	if not NetworkManager.is_server():
+		return
+	for peer_id in multiplayer.get_peers():
+		_receive_terrain_cell_update.rpc_id(peer_id, cell, height, terrain_type)
+
 func _build_snapshot(entity: SiegeEntity) -> Dictionary:
 	var snapshot := {
 		"position": entity.global_position,
@@ -93,6 +100,16 @@ func _build_snapshot(entity: SiegeEntity) -> Dictionary:
 	if entity is Structure:
 		snapshot["current_integrity"] = entity.current_integrity
 		snapshot["structure_state"] = entity.structure_state
+	if entity is ProductionFacility:
+		snapshot["current_progress"] = entity.current_progress
+		snapshot["produces_item_type"] = entity.produces_item_type
+	if entity is SiegeEngine:
+		snapshot["engine_type"] = entity.engine_type
+		snapshot["current_crew"] = entity.current_crew
+		snapshot["max_crew"] = entity.max_crew
+		snapshot["inventory"] = entity.inventory.to_snapshot()
+	if entity is StockpileEntity:
+		snapshot["inventory"] = entity.inventory.to_snapshot()
 	return snapshot
 
 func _diff(previous: Dictionary, current: Dictionary) -> Dictionary:
@@ -117,3 +134,9 @@ func _receive_entity_update(network_id: int, fields: Dictionary) -> void:
 	var entity := GameState.get_entity(network_id)
 	if entity:
 		entity.apply_network_snapshot(fields)
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _receive_terrain_cell_update(cell: Vector2i, height: int, terrain_type: GameEnums.TerrainCellType) -> void:
+	if NetworkManager.is_server():
+		return
+	TerrainManager.apply_remote_cell(cell, height, terrain_type)

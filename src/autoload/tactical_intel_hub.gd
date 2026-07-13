@@ -61,7 +61,8 @@ func _update_alarm_state() -> void:
 
 func has_any_live_contact() -> bool:
 	for sector in _sectors.keys():
-		if get_intel_status(sector) == GameEnums.IntelStatus.LIVE:
+		var intel: SectorIntel = _sectors[sector]
+		if not intel.known_threats.is_empty() and get_intel_status(sector) == GameEnums.IntelStatus.LIVE:
 			return true
 	return false
 
@@ -79,6 +80,24 @@ func report_enemy_spotted(entity: Variant, observer_faction: GameEnums.Faction) 
 
 func reportEnemySpotted(entity: Variant, observer_faction: GameEnums.Faction) -> void:
 	report_enemy_spotted(entity, observer_faction)
+
+func report_visibility(world_position: Vector3, radius: float, observer_faction: GameEnums.Faction) -> void:
+	if observer_faction != GameEnums.Faction.DEFENDER:
+		return
+	var center := sector_of(world_position)
+	var sector_radius := ceili(radius / CELL_SIZE)
+	for dx in range(-sector_radius, sector_radius + 1):
+		for dz in range(-sector_radius, sector_radius + 1):
+			var offset := Vector2(float(dx), float(dz)) * CELL_SIZE
+			if offset.length() > radius + CELL_SIZE * 0.5:
+				continue
+			var sector := Vector2i(center.x + dx, center.y + dz)
+			var intel: SectorIntel = _sectors.get(sector)
+			if intel == null:
+				intel = SectorIntel.new()
+				_sectors[sector] = intel
+			intel.last_contact_time = _elapsed_time
+			intel.recompute_danger(DANGER_WEIGHTS, _elapsed_time)
 
 func report_structure_under_attack(structure: Structure, attacker: SiegeEntity, observer_faction: GameEnums.Faction) -> void:
 	if not GameEnums.is_hostile(attacker.faction, observer_faction):
@@ -150,17 +169,27 @@ func get_active_sectors() -> Array:
 		return _client_intel.keys()
 	return _sectors.keys()
 
+func clear_all_intel() -> void:
+	if not NetworkManager.is_server():
+		return
+	if _sectors.is_empty():
+		GameState.clear_alarm()
+		return
+	_sectors.clear()
+	GameState.clear_alarm()
+	_broadcast_intel()
+
 func _decay_sectors() -> void:
 	for sector in _sectors.keys():
 		var intel: SectorIntel = _sectors[sector]
 		var stale_ids: Array = []
 		for entity_id in intel.known_threats.keys():
 			var threat: Dictionary = intel.known_threats[entity_id]
-			if _elapsed_time - threat.last_seen > GHOST_TIMEOUT:
+			if GameState.get_entity(entity_id) == null or _elapsed_time - threat.last_seen > GHOST_TIMEOUT:
 				stale_ids.append(entity_id)
 		for entity_id in stale_ids:
 			intel.known_threats.erase(entity_id)
-		if intel.known_threats.is_empty():
+		if intel.known_threats.is_empty() and _elapsed_time - intel.last_contact_time > GHOST_TIMEOUT:
 			_sectors.erase(sector)
 		else:
 			intel.recompute_danger(DANGER_WEIGHTS, _elapsed_time)

@@ -15,4 +15,7 @@ static func spawn_from(dying_entity: SiegeEntity) -> void:
 		loot.inventory = dying_entity.inventory
 
 func is_empty() -> bool:
-	return inventory.get_total_amount(GameEnums.ItemType.STONE) <= 0
+	for stack in inventory.slots:
+		if stack.quantity > 0:
+			return false
+	return true

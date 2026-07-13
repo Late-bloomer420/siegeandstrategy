@@ -23,6 +23,7 @@ static func can_see(world: World3D, from_position: Vector3, to_position: Vector3
 ## und meldet Treffer an den TacticalIntelHub. Tick-basiert aufzurufen,
 ## nicht pro Frame.
 static func scan_and_report(observer: SiegeEntity, vision_range: float) -> void:
+	TacticalIntelHub.report_visibility(observer.global_position, vision_range, observer.faction)
 	var world: World3D = observer.get_world_3d()
 	for id in GameState.get_all_entity_ids():
 		var entity: Variant = GameState.get_entity(id)

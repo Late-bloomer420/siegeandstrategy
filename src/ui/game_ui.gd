@@ -8,7 +8,7 @@ extends CanvasLayer
 ##   get_tree().paused - die Simulation laeuft server-seitig ohnehin weiter.
 ## - RegisterPanel ("Burg-Register"): oeffnet NICHT automatisch mit T, sondern
 ##   nur wenn der Spieler waehrend der God-View auf ein eigenes Gebaeude
-##   (Structure, Fraktion DEFENDER) klickt - siehe _try_pick_building().
+##   (Structure/Outpost, Fraktion DEFENDER) klickt - siehe _try_pick_object().
 ## - FogOfWar (fog_of_war.gd) ist von oben aus automatisch die Gefahrenkarte;
 ##   dieses Skript zeichnet keine eigene Karte, sondern liest nur denselben
 ##   TacticalIntelHub-Client-Spiegel.
@@ -39,6 +39,30 @@ const ROLE_LABELS := {
 	GameEnums.Role.TRAINEE: "Rekrut",
 }
 
+const HUD_REFRESH_SECONDS: float = 0.25
+const ITEM_LABELS := {
+	GameEnums.ItemType.WOOD: "Holz",
+	GameEnums.ItemType.STONE: "Stein",
+	GameEnums.ItemType.EARTH: "Erde",
+	GameEnums.ItemType.IRON_ORE: "Eisenerz",
+	GameEnums.ItemType.WATER: "Wasser",
+	GameEnums.ItemType.WHEAT: "Weizen",
+	GameEnums.ItemType.FLOUR: "Mehl",
+	GameEnums.ItemType.BREAD: "Brot",
+	GameEnums.ItemType.RAW_FOOD: "Rohkost",
+	GameEnums.ItemType.WEAPON_SWORD: "Schwert",
+	GameEnums.ItemType.WEAPON_CROSSBOW: "Armbrust",
+	GameEnums.ItemType.WEAPON_SPEAR: "Speer",
+	GameEnums.ItemType.ARMOR_LIGHT: "L. Ruestung",
+	GameEnums.ItemType.ARMOR_HEAVY: "S. Ruestung",
+}
+
+const HUD_GROUPS := [
+	{"title": "Rohstoffe", "items": [GameEnums.ItemType.WOOD, GameEnums.ItemType.STONE, GameEnums.ItemType.EARTH, GameEnums.ItemType.IRON_ORE, GameEnums.ItemType.WATER]},
+	{"title": "Verpflegung", "items": [GameEnums.ItemType.WHEAT, GameEnums.ItemType.FLOUR, GameEnums.ItemType.BREAD, GameEnums.ItemType.RAW_FOOD]},
+	{"title": "Ruestkammer", "items": [GameEnums.ItemType.WEAPON_SWORD, GameEnums.ItemType.WEAPON_CROSSBOW, GameEnums.ItemType.WEAPON_SPEAR, GameEnums.ItemType.ARMOR_LIGHT, GameEnums.ItemType.ARMOR_HEAVY]},
+]
+
 @onready var _dimmer: ColorRect = $Dimmer
 @onready var _details_panel: PanelContainer = $DetailsPanel
 @onready var _details_title: Label = $DetailsPanel/Margin/VBox/Title
@@ -54,13 +78,16 @@ const ROLE_LABELS := {
 @onready var _retreat_button: Button = $RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox/Retreat
 @onready var _send_training_button: Button = $RegisterPanel/Margin/VBox/Tabs/Uebungsplatz/VBox/SendToTraining
 @onready var _close_button: Button = $RegisterPanel/Margin/VBox/Close
+@onready var _resource_hud: HBoxContainer = $ResourceHUD/Margin/Groups
 
 var _world_camera: Camera3D = null
 var _camera_saved_transform: Transform3D
 var _is_god_view_active: bool = false
 var _is_register_open: bool = false
 var _details_timer: float = 0.0
+var _hud_refresh_timer: float = 0.0
 var _latest_roster: Array = []
+var _hud_value_labels: Dictionary = {}
 
 func setup(world_camera: Camera3D) -> void:
 	_world_camera = world_camera
@@ -83,6 +110,7 @@ func _ready() -> void:
 	_retreat_button.pressed.connect(_send_retreat)
 	_send_training_button.pressed.connect(_send_training_assignment)
 	_close_button.pressed.connect(close_register)
+	_build_resource_hud()
 
 func _process(delta: float) -> void:
 	if _details_panel.visible:
@@ -91,6 +119,10 @@ func _process(delta: float) -> void:
 			_details_panel.visible = false
 	if _is_god_view_active:
 		_process_camera_pan(delta)
+	_hud_refresh_timer -= delta
+	if _hud_refresh_timer <= 0.0:
+		_hud_refresh_timer = HUD_REFRESH_SECONDS
+		_refresh_resource_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Hartcodiert statt ueber die Input-Map (project.godot definiert keine
@@ -101,8 +133,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_god_view()
 		return
 	if _is_god_view_active and event is InputEventMouseButton and event.pressed \
-			and event.button_index == MOUSE_BUTTON_LEFT:
-		_try_pick_building(event.position)
+		and event.button_index == MOUSE_BUTTON_LEFT:
+		_try_pick_object(event.position)
 
 ## --- God-View: Kamera-Toggle + freies Schwenken ---------------------------
 
@@ -172,20 +204,27 @@ func _process_camera_pan(delta: float) -> void:
 	pos.z = clampf(pos.z + move.y, CAMERA_PAN_BOUNDS_MIN.y, CAMERA_PAN_BOUNDS_MAX.y)
 	_world_camera.global_position = pos
 
-## --- Burg-Register: oeffnet nur per Klick auf ein eigenes Gebaeude -------
+## --- God-View Picking: eigene Objekte als Pergament/Register --------------
 
-func _try_pick_building(screen_position: Vector2) -> void:
+func _try_pick_object(screen_position: Vector2) -> void:
 	var picked_id := WorldPicker.pick_network_id(_world_camera, screen_position)
 	if picked_id == -1:
 		return
 	var entity: Variant = GameState.get_entity(picked_id)
-	if entity == null or not (entity is Structure):
+	if entity == null or not _is_clickable_god_view_entity(entity):
 		return
 	if entity.faction != MY_FACTION:
-		print("Gebaeude #%d gehoert nicht der eigenen Fraktion - Register bleibt zu." % picked_id)
+		print("Entity #%d gehoert nicht der eigenen Fraktion - keine God-View-Interaktion." % picked_id)
 		return
-	print("Eigenes Gebaeude #%d angeklickt - oeffne Burg-Register." % picked_id)
-	open_register()
+	CommandBridge.request_entity_details(picked_id)
+	if entity is Structure or entity is Outpost:
+		print("Eigenes Objekt #%d angeklickt - oeffne Burg-Register und Pergament." % picked_id)
+		open_register()
+	else:
+		print("Eigenes Objekt #%d angeklickt - oeffne Pergament." % picked_id)
+
+func _is_clickable_god_view_entity(entity: Variant) -> bool:
+	return entity is Structure or entity is ProductionFacility or entity is Outpost or entity is SiegeEngine
 
 func open_register() -> void:
 	if _is_register_open:
@@ -209,7 +248,7 @@ func close_register() -> void:
 func _on_entity_details_received(network_id: int, details: Dictionary) -> void:
 	_details_timer = DETAILS_DISPLAY_SECONDS
 	_details_panel.visible = true
-	_details_title.text = "Entity #%d" % network_id
+	_details_title.text = "%s #%d" % [details.get("name", "Entity"), network_id]
 	_details_body.text = _format_details(details)
 
 func _format_details(details: Dictionary) -> String:
@@ -223,6 +262,14 @@ func _format_details(details: Dictionary) -> String:
 	if details.has("structure_state"):
 		lines.append("Integritaet: %.0f / %.0f" % [details["current_integrity"], details["max_integrity"]])
 		lines.append("Zustand: %s" % GameEnums.StructureState.keys()[details["structure_state"]])
+	if details.has("engine_type"):
+		lines.append("Typ: %s" % GameEnums.SiegeEngineType.keys()[details["engine_type"]])
+		lines.append("Besatzung: %d / %d" % [details["current_crew"], details["max_crew"]])
+		if int(details.get("ammo_capacity", 0)) > 0:
+			lines.append("Munition: %d / %d" % [details.get("current_ammo", 0), details["ammo_capacity"]])
+	if details.has("current_progress"):
+		lines.append("Produktion: %s" % _item_label(details["produces_item_type"]))
+		lines.append("Fortschritt: %.0f%%" % details["current_progress"])
 	var inventory: Dictionary = details.get("inventory", {})
 	if not inventory.is_empty():
 		var inv_parts: PackedStringArray = []
@@ -230,6 +277,54 @@ func _format_details(details: Dictionary) -> String:
 			inv_parts.append("%s: %d" % [GameEnums.ItemType.keys()[item_type], inventory[item_type]])
 		lines.append("Inventar: %s" % ", ".join(inv_parts))
 	return "\n".join(lines)
+
+## --- Ressourcen-HUD --------------------------------------------------------
+
+func _build_resource_hud() -> void:
+	_hud_value_labels.clear()
+	for group in HUD_GROUPS:
+		var box := VBoxContainer.new()
+		box.custom_minimum_size = Vector2(230, 0)
+		_resource_hud.add_child(box)
+
+		var title := Label.new()
+		title.text = group["title"]
+		title.theme_type_variation = "HeaderSmall"
+		title.add_theme_color_override("font_color", Color(0.95, 0.9, 0.78, 1))
+		box.add_child(title)
+
+		var flow := HFlowContainer.new()
+		flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_child(flow)
+		for item_type in group["items"]:
+			var label := Label.new()
+			label.text = "%s 0" % _item_label(item_type)
+			label.custom_minimum_size = Vector2(102, 0)
+			label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.78, 1))
+			flow.add_child(label)
+			_hud_value_labels[item_type] = label
+	_refresh_resource_hud()
+
+func _refresh_resource_hud() -> void:
+	var totals := {}
+	for id in GameState.get_all_entity_ids():
+		var entity := GameState.get_entity(id)
+		if entity is StockpileEntity and entity.faction in [MY_FACTION, GameEnums.Faction.NEUTRAL]:
+			var snapshot: Dictionary = entity.inventory.to_snapshot()
+			for item_type in snapshot.keys():
+				totals[item_type] = int(totals.get(item_type, 0)) + int(snapshot[item_type])
+	for item_type in _hud_value_labels.keys():
+		var label: Label = _hud_value_labels[item_type]
+		label.text = "%s %d" % [_item_label(item_type), _hud_amount(totals, item_type)]
+
+func _item_label(item_type: int) -> String:
+	return ITEM_LABELS.get(item_type, GameEnums.ItemType.keys()[item_type])
+
+func _hud_amount(totals: Dictionary, item_type: int) -> int:
+	var amount := int(totals.get(item_type, 0))
+	if item_type == GameEnums.ItemType.WEAPON_SWORD:
+		amount += int(totals.get(GameEnums.ItemType.WEAPON, 0))
+	return amount
 
 ## --- Tab B: Personal / Gilden-Roster ---------------------------------------
 

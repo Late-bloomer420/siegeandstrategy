@@ -72,6 +72,8 @@ func apply_network_snapshot(fields: Dictionary) -> void:
 		apply_network_position(fields["position"])
 	if fields.has("current_health"):
 		stats.current_health = fields["current_health"]
+	if fields.has("inventory"):
+		inventory.replace_from_snapshot(fields["inventory"])
 
 func apply_network_position(target: Vector3) -> void:
 	_network_target_position = target

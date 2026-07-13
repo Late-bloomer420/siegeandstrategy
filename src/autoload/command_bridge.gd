@@ -59,10 +59,14 @@ func submit_loot_command(container_network_id: int, collector_network_id: int) -
 	if collector.global_position.distance_to(container.global_position) > LOOT_PICKUP_RANGE:
 		_reject(peer_id, "Sammel-NPC %d ist zu weit vom Loot-Container entfernt." % collector_network_id)
 		return
-	var stone: int = container.inventory.get_total_amount(GameEnums.ItemType.STONE)
-	container.inventory.remove_item(GameEnums.ItemType.STONE, stone)
-	collector.inventory.add_item(GameEnums.ItemType.STONE, stone)
-	NetworkSpawner.despawn_networked(container)
+	for stack in container.inventory.slots.duplicate():
+		var moved: int = container.inventory.remove_item(stack.item_type, stack.quantity)
+		if moved > 0:
+			var accepted := collector.inventory.add_item(stack.item_type, moved)
+			if accepted < moved:
+				container.inventory.add_item(stack.item_type, moved - accepted)
+	if container.is_empty():
+		NetworkSpawner.despawn_networked(container)
 	command_accepted.emit(peer_id, container_network_id)
 
 ## Vom Client aufzurufen (typischerweise nach einem WorldPicker-Treffer), um
@@ -100,6 +104,7 @@ func _can_view_details(peer_id: int, entity: SiegeEntity) -> bool:
 
 func _build_entity_details(entity: SiegeEntity) -> Dictionary:
 	var details := {
+		"name": entity.name,
 		"faction": entity.faction,
 		"current_health": entity.stats.current_health,
 		"max_health": entity.stats.max_health,
@@ -109,6 +114,15 @@ func _build_entity_details(entity: SiegeEntity) -> Dictionary:
 		details["current_integrity"] = entity.current_integrity
 		details["max_integrity"] = entity.max_integrity - entity.permanent_wear
 		details["structure_state"] = entity.structure_state
+	if entity is ProductionFacility:
+		details["current_progress"] = entity.current_progress
+		details["produces_item_type"] = entity.produces_item_type
+	if entity is SiegeEngine:
+		details["engine_type"] = entity.engine_type
+		details["current_crew"] = entity.current_crew
+		details["max_crew"] = entity.max_crew
+		details["current_ammo"] = entity.current_ammo()
+		details["ammo_capacity"] = entity.ammo_capacity
 	if entity is NPC:
 		details["role"] = entity.role
 		details["risk_tolerance"] = entity.risk_tolerance

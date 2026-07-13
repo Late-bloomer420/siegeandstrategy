@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scenes/main.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/entities/npc.tscn" id="2_npc"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://src/systems/fog_of_war.gd" id="6_fog_of_war"]
 [ext_resource type="PackedScene" path="res://scenes/entities/siege_engine.tscn" id="7_engine"]
 [ext_resource type="PackedScene" path="res://scenes/entities/outpost.tscn" id="8_outpost"]
+[ext_resource type="Script" path="res://src/systems/terrain_visualizer.gd" id="9_terrain_visualizer"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
 size = Vector3(50, 0.5, 50)
@@ -26,6 +27,10 @@ rotation_degrees = Vector3(-35, 0, 0)
 [node name="Ground" type="MeshInstance3D" parent="."]
 position = Vector3(0, -0.25, 0)
 mesh = SubResource("BoxMesh_ground")
+
+[node name="TerrainGrid" type="GridMap" parent="."]
+position = Vector3(0, -0.45, 0)
+script = ExtResource("9_terrain_visualizer")
 
 [node name="TestNPC" parent="." instance=ExtResource("2_npc")]
 position = Vector3(-3, 0, 0)
