@@ -59,6 +59,10 @@ unit_class = 1
 [node name="TestSiegeEngine" parent="." instance=ExtResource("7_engine")]
 position = Vector3(14, 0, 2)
 
+[node name="TestFarEnemy" parent="." instance=ExtResource("5_patrol_dummy")]
+position = Vector3(150, 0, 150)
+patrol_distance = 0.0
+
 [node name="TestOutpost" parent="." instance=ExtResource("8_outpost")]
 position = Vector3(18, 0, 5)
 

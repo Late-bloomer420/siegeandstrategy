@@ -7,18 +7,27 @@ extends Node3D
 @onready var _test_stockpile: ResourceStockpile = $TestStockpile
 @onready var _enemy_scout: PatrolDummy = $TestEnemyScout
 @onready var _siege_engine: SiegeEngine = $TestSiegeEngine
+@onready var _far_enemy: PatrolDummy = $TestFarEnemy
+@onready var _camera: Camera3D = $Camera3D
 
 var _log_timer: float = 0.0
 var _is_client_harness: bool = false
 var _move_command_sent: bool = false
 var _loot_command_sent: bool = false
+var _pick_own_sent: bool = false
+var _pick_loot_sent: bool = false
+var _pick_enemy_early_sent: bool = false
+var _pick_enemy_late_sent: bool = false
 var _time_since_start: float = 0.0
+var _scout_death_logged: bool = false
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--client" in args:
 		_is_client_harness = true
 		NetworkManager.join_game("127.0.0.1")
+		CommandBridge.entity_details_received.connect(_on_entity_details_received)
+		CommandBridge.command_rejected.connect(_on_command_rejected)
 		print("=== Siege & Strategy Online - Client-Harness ===")
 	else:
 		NetworkManager.host_game()
@@ -59,9 +68,47 @@ func _process_client(_delta: float) -> void:
 			print("[client] Sende Loot-Command: Container #%d -> Soldat #%d" % [loot_id, _soldier_npc.entity_id])
 			CommandBridge.request_loot(loot_id, _soldier_npc.entity_id)
 
+	# WorldPicker-Test 1: eigene Einheit anklicken - Fraktionsrecht sollte
+	# das sofort erlauben, unabhaengig vom Intel-Status.
+	if not _pick_own_sent and _time_since_start >= 0.3:
+		_pick_own_sent = true
+		_pick_and_request("eigener Soldat", _soldier_npc.global_position)
+
+	# WorldPicker-Test 2: neutralen Loot-Container anklicken, sobald er als
+	# Proxy existiert - neutrale Objekte sind immer einsehbar.
+	if not _pick_loot_sent:
+		var loot_id := _find_loot_proxy_id()
+		if loot_id != -1:
+			_pick_loot_sent = true
+			var loot_entity: Variant = GameState.get_entity(loot_id)
+			_pick_and_request("Loot-Container", loot_entity.global_position)
+
+	# Fog-of-War-Test: TestFarEnemy steht weit ausserhalb jeder Sicht-/
+	# Wahrnehmungsreichweite und wird nie gesichtet - direkter entity_id-
+	# Request (kein Picker-Umweg, da es hier um die Server-Sichtbarkeits-
+	# pruefung geht, nicht um die Bildschirm-Projektionsmathematik). Erwartet
+	# Ablehnung ueber das gesamte Testfenster.
+	if not _pick_enemy_early_sent and _time_since_start >= 0.3:
+		_pick_enemy_early_sent = true
+		print("[client] Fordere Details fuer nie gesichteten Feind #%d an (erwartet Ablehnung)" % _far_enemy.entity_id)
+		CommandBridge.request_entity_details(_far_enemy.entity_id)
+
+	# WorldPicker-Test 3: feindliche SiegeEngine anklicken, sobald sie durch
+	# normale NPC-Wahrnehmung laengst aktiv gesichtet wurde - erwartet Erfolg.
+	if not _pick_enemy_late_sent and _time_since_start >= 3.0:
+		_pick_enemy_late_sent = true
+		_pick_and_request("SiegeEngine (gesichtet, erwartet Erfolg)", _siege_engine.global_position)
+
 	_log_timer -= _delta
 	if _log_timer <= 0.0:
 		_log_timer = 1.0
+		# Der Scout kann inzwischen server-seitig gestorben und per Despawn-Sync
+		# (SiegeEntity._exit_tree -> NetworkSpawner.broadcast_despawn) auch hier
+		# entfernt worden sein - jede gecachte Referenz auf eine vorab
+		# platzierte Entity muss das jetzt grundsaetzlich abfangen.
+		if not is_instance_valid(_enemy_scout):
+			_log_scout_dead_once()
+			return
 		var sector := TacticalIntelHub.sector_of(_enemy_scout.global_position)
 		print("[client] Soldat-Pos(lokal)=%s | Mauer(lokal): %.1f/%.1f Zustand=%s | Scout-Sektor Danger(norm)=%.2f Status=%s" % [
 			_soldier_npc.global_position,
@@ -110,6 +157,31 @@ func _count_active_loot() -> int:
 		if GameState.get_entity(id) is LootContainer:
 			count += 1
 	return count
+
+## Projiziert world_position auf den Bildschirm, pickt an genau dieser Stelle
+## per WorldPicker zurueck (echter Raycast, kein Abkuerzen ueber entity_id)
+## und fordert bei Erfolg Detaildaten an - so wird die tatsaechliche
+## Picking-Mathematik getestet, nicht nur die Command-Bridge.
+func _pick_and_request(label: String, world_position: Vector3) -> void:
+	var screen_pos := _camera.unproject_position(world_position)
+	var picked_id := WorldPicker.pick_network_id(_camera, screen_pos)
+	if picked_id == -1:
+		print("[picker] %s: kein Treffer bei Screen-Pos %s" % [label, screen_pos])
+		return
+	print("[picker] %s: getroffen -> Entity #%d, fordere Details an" % [label, picked_id])
+	CommandBridge.request_entity_details(picked_id)
+
+func _log_scout_dead_once() -> void:
+	if _scout_death_logged:
+		return
+	_scout_death_logged = true
+	print("[client] Scout wurde despawnt (server-seitig gestorben) - Despawn-Sync bestaetigt.")
+
+func _on_entity_details_received(network_id: int, details: Dictionary) -> void:
+	print("[details] Entity #%d: %s" % [network_id, details])
+
+func _on_command_rejected(peer_id: int, reason: String) -> void:
+	print("[rejected] Peer %d: %s" % [peer_id, reason])
 
 func _find_loot_proxy_id() -> int:
 	for id in GameState.get_all_entity_ids():

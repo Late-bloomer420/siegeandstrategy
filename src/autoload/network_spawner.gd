@@ -33,10 +33,16 @@ func spawn_networked(entity_type: String, position: Vector3) -> SiegeEntity:
 func despawn_networked(entity: SiegeEntity) -> void:
 	if not NetworkManager.is_server() or entity == null:
 		return
-	var id := entity.entity_id
-	_spawned_types.erase(id)
-	_despawn_on_clients.rpc(id)
-	entity.queue_free()
+	entity.queue_free() # SiegeEntity._exit_tree() uebernimmt den Despawn-Broadcast.
+
+## Informiert Clients, dass eine Entity verschwunden ist - unabhaengig davon,
+## ob sie ueber NetworkSpawner gespawnt wurde oder vorab in der Szene lag.
+## Wird von SiegeEntity._exit_tree() fuer JEDE Entity aufgerufen, die auf dem
+## Server den Baum verlaesst, damit keine "Zombie"-Proxys auf Clients
+## zurueckbleiben (z.B. ein vorab platzierter NPC, der im Kampf stirbt).
+func broadcast_despawn(network_id: int) -> void:
+	_spawned_types.erase(network_id)
+	_despawn_on_clients.rpc(network_id)
 
 ## Wird VOR EntitySync/TacticalIntelHub fuer neu verbundene Peers aufgerufen,
 ## damit die Proxy-Nodes existieren, bevor die erste Zustands-Synchronisation

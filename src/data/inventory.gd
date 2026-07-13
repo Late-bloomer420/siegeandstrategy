@@ -42,3 +42,12 @@ func get_total_amount(item_type: GameEnums.ItemType) -> int:
 		if stack.item_type == item_type:
 			total += stack.quantity
 	return total
+
+## Kompakte Uebertragungsform fuer CommandBridge.request_entity_details:
+## item_type (int) -> Gesamtmenge, statt roher Slot-Liste. Reicht fuer jede
+## UI-Anzeige und ist unabhaengig davon, wie viele Stacks intern existieren.
+func to_snapshot() -> Dictionary:
+	var totals := {}
+	for stack in slots:
+		totals[stack.item_type] = totals.get(stack.item_type, 0) + stack.quantity
+	return totals
