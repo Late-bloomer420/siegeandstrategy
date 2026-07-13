@@ -50,6 +50,7 @@ var _latest_roster: Array = []
 
 func setup(world_camera: Camera3D) -> void:
 	_world_camera = world_camera
+	print("GameUI.setup() erhalten, Weltkamera: %s" % _world_camera)
 
 func _ready() -> void:
 	_dimmer.visible = false
@@ -76,12 +77,22 @@ func _process(delta: float) -> void:
 			_details_panel.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Hartcodiert statt ueber die Input-Map (project.godot definiert keine
+	# eigene Aktion dafuer) - so bleibt der Toggle unabhaengig davon, ob je
+	# eine Aktion "toggle_tactical_view" konfiguriert wird oder nicht.
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
+		print("T key pressed - Toggling God View")
 		toggle_table()
 
 func toggle_table() -> void:
 	_is_table_open = not _is_table_open
+	print("toggle_table -> is_table_open=%s (camera=%s)" % [_is_table_open, _world_camera])
 	_dimmer.visible = _is_table_open
+	# Waehrend geoeffnet soll der Dimmer Klicks auf die 3D-Szene abfangen
+	# (STOP); unsichtbare Controls verarbeiten ohnehin keinen Input, daher
+	# ist IGNORE im geschlossenen Zustand irrelevant, aber STOP beim Oeffnen
+	# verhindert versehentliches WorldPicker-Clicking durch den Dimmer hindurch.
+	_dimmer.mouse_filter = Control.MOUSE_FILTER_STOP if _is_table_open else Control.MOUSE_FILTER_IGNORE
 	_register_panel.visible = _is_table_open
 	if _is_table_open:
 		_enter_god_view()
@@ -91,6 +102,7 @@ func toggle_table() -> void:
 
 func _enter_god_view() -> void:
 	if _world_camera == null:
+		push_warning("GameUI: keine Weltkamera gesetzt (setup() nie aufgerufen?) - God-View kann nicht aktiviert werden.")
 		return
 	_camera_saved_transform = _world_camera.global_transform
 	var pos := _camera_saved_transform.origin
@@ -98,11 +110,13 @@ func _enter_god_view() -> void:
 		Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)),
 		Vector3(pos.x, GOD_VIEW_HEIGHT, pos.z)
 	)
+	print("God-View aktiviert, Kamera nach %s verschoben." % _world_camera.global_transform.origin)
 
 func _exit_god_view() -> void:
 	if _world_camera == null:
 		return
 	_world_camera.global_transform = _camera_saved_transform
+	print("God-View verlassen, Kamera zurueckgesetzt auf %s." % _camera_saved_transform.origin)
 
 ## --- Einzelentity-Details (WorldPicker) -----------------------------------
 

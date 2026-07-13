@@ -27,6 +27,7 @@ var _trainee_assigned: bool = false
 var _macro_recruit_sent: bool = false
 var _retreat_sent: bool = false
 var _late_roster_requested: bool = false
+var _god_view_test_sent: bool = false
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -36,9 +37,6 @@ func _ready() -> void:
 		CommandBridge.entity_details_received.connect(_on_entity_details_received)
 		CommandBridge.command_rejected.connect(_on_command_rejected)
 		CommandBridge.guild_roster_received.connect(_on_guild_roster_received)
-		var game_ui: CanvasLayer = GAME_UI_SCENE.instantiate()
-		add_child(game_ui)
-		game_ui.setup(_camera)
 		print("=== Siege & Strategy Online - Client-Harness ===")
 	else:
 		NetworkManager.host_game()
@@ -47,6 +45,16 @@ func _ready() -> void:
 		for id in GameState.get_all_entity_ids():
 			var entity: SiegeEntity = GameState.get_entity(id)
 			print(" - [%d] %s (Fraktion: %s)" % [id, entity.name, GameEnums.Faction.keys()[entity.faction]])
+
+	# GameUI (Taktik-Tisch, Taste T) gehoert zu JEDER lokal laufenden Instanz
+	# mit einer Kamera davor - ob ein normaler Editor-Playtest (Host) oder ein
+	# automatisierter --client-Testlauf. Vorher stand das nur im --client-
+	# Zweig, wodurch ein normaler Editor-Play (ohne dieses CLI-Flag) nie ein
+	# GameUI bekam und Taste T dort wirkungslos war - das war der eigentliche
+	# Bug, nicht Input-Map oder mouse_filter.
+	var game_ui: CanvasLayer = GAME_UI_SCENE.instantiate()
+	add_child(game_ui)
+	game_ui.setup(_camera)
 
 func _process(delta: float) -> void:
 	_time_since_start += delta
@@ -87,6 +95,14 @@ func _process_client(_delta: float) -> void:
 		_macro_recruit_sent = true
 		print("[client] Panik-Rekrutierung: 1x BUILDER -> SOLDIER (transient).")
 		CommandBridge.request_macro_recruit(GameEnums.Role.SOLDIER, 1)
+
+	if not _god_view_test_sent and _time_since_start >= 2.3:
+		_god_view_test_sent = true
+		print("[client] Simuliere Taste T (God-View-Toggle) via Input.parse_input_event.")
+		var key_event := InputEventKey.new()
+		key_event.keycode = KEY_T
+		key_event.pressed = true
+		Input.parse_input_event(key_event)
 
 	if not _retreat_sent and _time_since_start >= 2.0:
 		_retreat_sent = true
@@ -242,6 +258,8 @@ func _find_loot_proxy_id() -> int:
 	return -1
 
 func _get_siege_engine_status() -> String:
+	if not is_instance_valid(_siege_engine):
+		return "ENTFERNT"
 	if _siege_engine.target_structure == null:
 		return "KEIN ZIEL"
 	return "ANGRIFF" if _siege_engine.is_attacking else "ANMARSCH"
