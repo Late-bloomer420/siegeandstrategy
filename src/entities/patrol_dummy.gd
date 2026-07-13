@@ -8,9 +8,14 @@ extends SiegeEntity
 @export var unit_class: GameEnums.UnitClass = GameEnums.UnitClass.INFANTRY
 @export var patrol_distance: float = 20.0
 @export var patrol_speed: float = 4.0
+@export var carried_stone: int = 30
 
 var _traveled: float = 0.0
 var _direction: float = 1.0
+
+func _ready() -> void:
+	super._ready()
+	inventory.add_item(GameEnums.ItemType.STONE, carried_stone)
 
 func _process(delta: float) -> void:
 	if not NetworkManager.is_server():

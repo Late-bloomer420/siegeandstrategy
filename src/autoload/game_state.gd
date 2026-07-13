@@ -13,6 +13,22 @@ func register_entity(entity: SiegeEntity) -> int:
 	_entities[id] = entity
 	return id
 
+## Reserviert eine ID, ohne sie sofort zu vergeben - fuer NetworkSpawner:
+## die ID muss vor add_child() (und damit vor _ready()) feststehen, damit
+## die Entity sich beim Registrieren direkt unter der server-vergebenen
+## network_id eintraegt statt eine neue lokale ID zu ziehen.
+func reserve_next_id() -> int:
+	var id := _next_id
+	_next_id += 1
+	return id
+
+## Von SiegeEntity._ready() genutzt, wenn eine network_id extern vorgegeben
+## wurde (siehe NetworkSpawner) statt selbst eine zu ziehen.
+func register_entity_with_id(entity: SiegeEntity, id: int) -> void:
+	_entities[id] = entity
+	if id >= _next_id:
+		_next_id = id + 1
+
 func unregister_entity(entity_id: int) -> void:
 	_entities.erase(entity_id)
 

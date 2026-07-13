@@ -1,22 +1,32 @@
 extends Node
 
 ## Server->Client-Zustandsreplikation. Sendet keine vollen Snapshots im Takt,
-## sondern nur Felder, die sich seit der letzten Meldung veraendert haben
-## (Delta-State-Sync). Neu verbundene Peers bekommen einmalig einen vollen
-## Snapshot (Spawn-Sync) ueber NetworkManager._on_peer_connected.
+## sondern nur Felder, die sich seit der letzten Meldung AN DIESEN PEER
+## veraendert haben (Delta-State-Sync, pro Peer getrennt verfolgt). Neu
+## verbundene Peers bekommen einmalig einen vollen Snapshot (Spawn-Sync)
+## ueber NetworkManager._on_peer_connected.
 ##
-## Bekannte Grenze dieses Slices: network_id == entity_id, was nur fuer
-## Entities funktioniert, die in derselben Szene auf Server und Client
-## vorab platziert sind (identische Node-Reihenfolge -> identische IDs).
-## Zur Laufzeit serverseitig gespawnte Entities (LootContainer) werden noch
-## NICHT an Clients repliziert - das braucht echtes Spawn-Sync fuer dynamisch
-## erzeugte Nodes, bewusst nicht Teil dieses vertikalen Slices.
+## Interessensbereich (einfache Bandbreiten-Bremse statt echter Kompression):
+## ein Peer bekommt nur Updates fuer Entities innerhalb INTEREST_RADIUS um
+## irgendeine seiner eigenen (Fraktions-)Einheiten. Entities ausserhalb
+## frieren fuer diesen Peer visuell ein, bis er wieder in Reichweite kommt -
+## dann erzwingt der leere Peer-Cache automatisch einen vollen Re-Sync statt
+## eines Diffs gegen laengst veraltete Daten.
+##
+## Bekannte Grenze: network_id == entity_id fuer vorab platzierte Entities
+## (identische Szene, identische Node-Reihenfolge auf Server/Client). Dynamisch
+## gespawnte Entities laufen ueber NetworkSpawner, der die network_id explizit
+## vergibt.
 
 const SYNC_INTERVAL: float = 0.1
 const POSITION_EPSILON: float = 0.05
+const INTEREST_RADIUS: float = 40.0
 
-var _last_sent: Dictionary = {} # network_id -> Dictionary(snapshot)
+var _last_sent_per_peer: Dictionary = {} # peer_id -> Dictionary(network_id -> snapshot)
 var _sync_timer: float = 0.0
+
+func _ready() -> void:
+	NetworkManager.player_disconnected.connect(_on_player_disconnected)
 
 func _process(delta: float) -> void:
 	if not NetworkManager.is_server():
@@ -28,23 +38,52 @@ func _process(delta: float) -> void:
 	_broadcast_deltas()
 
 func _broadcast_deltas() -> void:
+	var peers := multiplayer.get_peers()
+	if peers.is_empty():
+		return
 	for id in GameState.get_all_entity_ids():
 		var entity := GameState.get_entity(id)
 		if entity == null:
 			continue
 		var snapshot := _build_snapshot(entity)
-		var delta_fields := _diff(_last_sent.get(id, {}), snapshot)
-		if delta_fields.is_empty():
-			continue
-		_last_sent[id] = snapshot
-		_receive_entity_update.rpc(id, delta_fields)
+		for peer_id in peers:
+			if not _is_of_interest_to(peer_id, entity):
+				continue
+			var peer_cache: Dictionary = _last_sent_per_peer.get(peer_id, {})
+			var delta_fields := _diff(peer_cache.get(id, {}), snapshot)
+			if delta_fields.is_empty():
+				continue
+			peer_cache[id] = snapshot
+			_last_sent_per_peer[peer_id] = peer_cache
+			_receive_entity_update.rpc_id(peer_id, id, delta_fields)
+
+## Ein Peer "interessiert" sich fuer eine Entity, wenn sie nahe an
+## irgendeiner Einheit seiner eigenen Fraktion liegt.
+func _is_of_interest_to(peer_id: int, entity: SiegeEntity) -> bool:
+	var faction := PlayerManager.get_faction_for_peer(peer_id)
+	if faction == GameEnums.Faction.NEUTRAL:
+		return false
+	if entity.faction == faction:
+		return true
+	for id in GameState.get_all_entity_ids():
+		var own := GameState.get_entity(id)
+		if own and own.faction == faction and own.global_position.distance_to(entity.global_position) <= INTEREST_RADIUS:
+			return true
+	return false
 
 func send_full_snapshot_to(peer_id: int) -> void:
+	var peer_cache: Dictionary = _last_sent_per_peer.get(peer_id, {})
 	for id in GameState.get_all_entity_ids():
 		var entity := GameState.get_entity(id)
-		if entity == null:
+		if entity == null or not _is_of_interest_to(peer_id, entity):
 			continue
-		_receive_entity_update.rpc_id(peer_id, id, _build_snapshot(entity))
+		var snapshot := _build_snapshot(entity)
+		peer_cache[id] = snapshot
+		_receive_entity_update.rpc_id(peer_id, id, snapshot)
+	_last_sent_per_peer[peer_id] = peer_cache
+
+func _on_player_disconnected(peer_id: int) -> void:
+	_last_sent_per_peer.erase(peer_id)
 
 func _build_snapshot(entity: SiegeEntity) -> Dictionary:
 	var snapshot := {

@@ -11,6 +11,7 @@ extends Node3D
 var _log_timer: float = 0.0
 var _is_client_harness: bool = false
 var _move_command_sent: bool = false
+var _loot_command_sent: bool = false
 var _time_since_start: float = 0.0
 
 func _ready() -> void:
@@ -47,6 +48,16 @@ func _process_client(_delta: float) -> void:
 		var target := _soldier_npc.global_position + Vector3(-6, 0, 2)
 		print("[client] Sende Move-Command fuer Soldat #%d -> %s" % [_soldier_npc.entity_id, target])
 		CommandBridge.request_move(_soldier_npc.entity_id, target)
+
+	# Loot-Test: sobald ein EntityProxy vom Typ "loot_container" beim Client
+	# ankommt (der Soldat toetet vorher autonom den Scout, siehe soldier-
+	# Verhalten), fordert der Client dessen Beute fuer den Soldaten an.
+	if not _loot_command_sent and NetworkManager.is_client():
+		var loot_id := _find_loot_proxy_id()
+		if loot_id != -1:
+			_loot_command_sent = true
+			print("[client] Sende Loot-Command: Container #%d -> Soldat #%d" % [loot_id, _soldier_npc.entity_id])
+			CommandBridge.request_loot(loot_id, _soldier_npc.entity_id)
 
 	_log_timer -= _delta
 	if _log_timer <= 0.0:
@@ -86,10 +97,26 @@ func _process_server(delta: float) -> void:
 		var target_name: String = target.name if target else "-"
 		var target_hp: float = target.stats.current_health if target else -1.0
 		print("[soldier] Scout am Leben: %s | Soldat-Ziel: %s (HP %.1f)" % [scout_alive, target_name, target_hp])
-		print("[net] Verbundene Peers: %d | Soldat-Pos(Server): %s" % [
+		print("[net] Verbundene Peers: %d | Soldat-Pos(Server): %s | Soldat-Steine: %d | LootContainer aktiv: %d" % [
 			multiplayer.get_peers().size(),
 			_soldier_npc.global_position,
+			_soldier_npc.inventory.get_total_amount(GameEnums.ItemType.STONE),
+			_count_active_loot(),
 		])
+
+func _count_active_loot() -> int:
+	var count := 0
+	for id in GameState.get_all_entity_ids():
+		if GameState.get_entity(id) is LootContainer:
+			count += 1
+	return count
+
+func _find_loot_proxy_id() -> int:
+	for id in GameState.get_all_entity_ids():
+		var entity: Variant = GameState.get_entity(id)
+		if entity is EntityProxy and entity.entity_type == "loot_container":
+			return id
+	return -1
 
 func _get_siege_engine_status() -> String:
 	if _siege_engine.target_structure == null:

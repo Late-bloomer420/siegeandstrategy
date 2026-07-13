@@ -3,12 +3,11 @@ extends Node3D
 
 ## Gemeinsames Regelwerk fuer NPCs und Spieler-Einheiten - keine Sonderregeln fuer die KI.
 ##
-## entity_id dient zugleich als network_id: da Server und Client fuer diesen
-## Slice dieselbe Szene mit identischer Node-Reihenfolge laden, vergibt
-## GameState auf beiden Seiten deterministisch dieselben IDs fuer alle
-## vorab in der Szene platzierten Entities. Zur Laufzeit serverseitig
-## gespawnte Entities (z.B. LootContainer) sind davon bewusst ausgenommen -
-## fuer die brauchte es echtes Spawn-Sync, das dieser Slice noch nicht baut.
+## entity_id dient zugleich als network_id. Fuer vorab in main.tscn platzierte
+## Entities ergibt sich das automatisch (Server und Client instanzieren
+## dieselbe Szene in derselber Reihenfolge). Fuer zur Laufzeit gespawnte
+## Entities (Loot, kuenftig Projektile) vergibt NetworkSpawner die ID
+## explizit VOR add_child() ueber _network_assigned_id - siehe unten.
 
 @export var faction: GameEnums.Faction = GameEnums.Faction.NEUTRAL
 @export var stats: CombatStats = CombatStats.new()
@@ -16,12 +15,20 @@ extends Node3D
 
 var entity_id: int = -1
 
+## Von NetworkSpawner vor add_child() gesetzt, wenn diese Entity eine
+## server-vergebene network_id bekommen soll statt selbst eine zu ziehen.
+var _network_assigned_id: int = -1
+
 const NETWORK_LERP_SPEED: float = 10.0
 var _network_target_position: Vector3 = Vector3.ZERO
 var _has_network_target: bool = false
 
 func _ready() -> void:
-	entity_id = GameState.register_entity(self)
+	if _network_assigned_id != -1:
+		entity_id = _network_assigned_id
+		GameState.register_entity_with_id(self, entity_id)
+	else:
+		entity_id = GameState.register_entity(self)
 
 func _exit_tree() -> void:
 	if entity_id != -1:

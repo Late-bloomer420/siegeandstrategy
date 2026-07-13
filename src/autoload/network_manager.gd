@@ -51,8 +51,9 @@ func is_client() -> bool:
 func _on_peer_connected(peer_id: int) -> void:
 	player_connected.emit(peer_id)
 	if is_server():
-		# Spawn-Sync: der neue Client kennt seine lokal instanzierten Entities
-		# schon (gleiche Szene), braucht aber den aktuellen Zustand + Lagebild.
+		# Reihenfolge zaehlt: dynamisch gespawnte Entities muessen als Proxy
+		# existieren, BEVOR ihr erster Zustands-Snapshot eintrifft.
+		NetworkSpawner.send_active_spawns_to(peer_id)
 		EntitySync.send_full_snapshot_to(peer_id)
 		TacticalIntelHub.send_full_intel_to(peer_id)
 
