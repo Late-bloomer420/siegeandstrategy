@@ -28,6 +28,9 @@ var _macro_recruit_sent: bool = false
 var _retreat_sent: bool = false
 var _late_roster_requested: bool = false
 var _god_view_test_sent: bool = false
+var _building_click_test_sent: bool = false
+var _building_click_result_logged: bool = false
+var _game_ui: CanvasLayer = null
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -52,9 +55,9 @@ func _ready() -> void:
 	# Zweig, wodurch ein normaler Editor-Play (ohne dieses CLI-Flag) nie ein
 	# GameUI bekam und Taste T dort wirkungslos war - das war der eigentliche
 	# Bug, nicht Input-Map oder mouse_filter.
-	var game_ui: CanvasLayer = GAME_UI_SCENE.instantiate()
-	add_child(game_ui)
-	game_ui.setup(_camera)
+	_game_ui = GAME_UI_SCENE.instantiate()
+	add_child(_game_ui)
+	_game_ui.setup(_camera)
 
 func _process(delta: float) -> void:
 	_time_since_start += delta
@@ -103,6 +106,26 @@ func _process_client(_delta: float) -> void:
 		key_event.keycode = KEY_T
 		key_event.pressed = true
 		Input.parse_input_event(key_event)
+		# Register darf NICHT automatisch mitkommen - nur die Kamera wechselt.
+		print("[client] Register nach T-Druck offen? %s (erwartet: false)" % _game_ui.get("_is_register_open"))
+
+	# Gebaeude-Klick-Test: erst NACH dem T-Druck (God-View muss aktiv sein,
+	# da _try_pick_building nur dann reagiert), simuliert ein Linksklick auf
+	# die eigene Mauer und erwartet, dass sich das Register genau dadurch
+	# oeffnet - nicht durch T selbst.
+	if not _building_click_test_sent and _time_since_start >= 2.6:
+		_building_click_test_sent = true
+		var screen_pos := _camera.unproject_position(_test_wall.global_position)
+		print("[client] Simuliere Linksklick auf eigene Mauer bei Screen-Pos %s." % screen_pos)
+		var click_event := InputEventMouseButton.new()
+		click_event.button_index = MOUSE_BUTTON_LEFT
+		click_event.pressed = true
+		click_event.position = screen_pos
+		Input.parse_input_event(click_event)
+
+	if _building_click_test_sent and not _building_click_result_logged and _time_since_start >= 2.8:
+		_building_click_result_logged = true
+		print("[client] Register nach Mauer-Klick offen? %s (erwartet: true)" % _game_ui.get("_is_register_open"))
 
 	if not _retreat_sent and _time_since_start >= 2.0:
 		_retreat_sent = true

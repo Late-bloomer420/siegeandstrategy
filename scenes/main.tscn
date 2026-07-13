@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/entities/structure.tscn" id="3_structure"]
 [ext_resource type="PackedScene" path="res://scenes/entities/resource_stockpile.tscn" id="4_stockpile"]
 [ext_resource type="PackedScene" path="res://scenes/entities/patrol_dummy.tscn" id="5_patrol_dummy"]
-[ext_resource type="Script" path="res://src/systems/intel_debug_overlay.gd" id="6_intel_overlay"]
+[ext_resource type="Script" path="res://src/systems/fog_of_war.gd" id="6_fog_of_war"]
 [ext_resource type="PackedScene" path="res://scenes/entities/siege_engine.tscn" id="7_engine"]
 [ext_resource type="PackedScene" path="res://scenes/entities/outpost.tscn" id="8_outpost"]
 
@@ -66,5 +66,5 @@ patrol_distance = 0.0
 [node name="TestOutpost" parent="." instance=ExtResource("8_outpost")]
 position = Vector3(18, 0, 5)
 
-[node name="IntelDebugOverlay" type="Node3D" parent="."]
-script = ExtResource("6_intel_overlay")
+[node name="FogOfWar" type="Node3D" parent="."]
+script = ExtResource("6_fog_of_war")

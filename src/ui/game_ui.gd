@@ -3,13 +3,15 @@ extends CanvasLayer
 ## Diegetisches Client-UI, kein schwebendes HUD im eigentlichen Sinn:
 ## - DetailsPanel: kurze Einblendung nach einem WorldPicker-Klick (Fog-of-War-
 ##   gefiltert ueber CommandBridge.request_entity_details).
-## - RegisterPanel ("Burg-Register"): das eigentliche Kommandozentrum, nur
-##   sichtbar wenn der Spieler den Taktik-Tisch aufruft (Taste T). Wechselt
-##   die Kamera in eine Top-Down-God-View; die vorhandene IntelDebugOverlay-
-##   Heatmap (rot=Live, gelb=Ghost) ist von oben aus automatisch die
-##   "Gefahrenkarte" - keine separate 2D-Kartenrenderung noetig, und die
-##   Sichtbarkeit bleibt dadurch strukturell an TacticalIntelHub gebunden,
-##   nicht an eine eigene UI-Kopie des Lagebilds.
+## - God-View: Taste T wechselt NUR die Kamera in eine frei bewegliche
+##   Top-Down-Ansicht (WASD/Pfeiltasten + Maus-Randscrollen). Kein
+##   get_tree().paused - die Simulation laeuft server-seitig ohnehin weiter.
+## - RegisterPanel ("Burg-Register"): oeffnet NICHT automatisch mit T, sondern
+##   nur wenn der Spieler waehrend der God-View auf ein eigenes Gebaeude
+##   (Structure, Fraktion DEFENDER) klickt - siehe _try_pick_building().
+## - FogOfWar (fog_of_war.gd) ist von oben aus automatisch die Gefahrenkarte;
+##   dieses Skript zeichnet keine eigene Karte, sondern liest nur denselben
+##   TacticalIntelHub-Client-Spiegel.
 ##
 ## Kein Spieler-Avatar in diesem Projekt, daher Tastendruck statt "an den
 ## Tisch herangehen" - ein spaeterer Schritt, sobald es eine steuerbare
@@ -18,6 +20,17 @@ extends CanvasLayer
 const GOD_VIEW_HEIGHT: float = 45.0
 const DETAILS_DISPLAY_SECONDS: float = 5.0
 const MACRO_RECRUIT_COUNT: int = 5
+
+## "Meine" Fraktion ist client-seitig nicht dynamisch bekannt (kein eigenes
+## Login/Lobby-System) - PlayerManager weist serverseitig ohnehin jedem Peer
+## DEFENDER zu (siehe player_manager.gd), daher hier bewusst dieselbe
+## Annahme statt einer neuen Server-Anfrage nur fuer diese UI-Entscheidung.
+const MY_FACTION: GameEnums.Faction = GameEnums.Faction.DEFENDER
+
+const CAMERA_PAN_SPEED: float = 30.0
+const CAMERA_EDGE_SCROLL_MARGIN: float = 24.0
+const CAMERA_PAN_BOUNDS_MIN: Vector2 = Vector2(-80.0, -80.0)
+const CAMERA_PAN_BOUNDS_MAX: Vector2 = Vector2(80.0, 80.0)
 
 const ROLE_LABELS := {
 	GameEnums.Role.BUILDER: "Baumeister",
@@ -44,7 +57,8 @@ const ROLE_LABELS := {
 
 var _world_camera: Camera3D = null
 var _camera_saved_transform: Transform3D
-var _is_table_open: bool = false
+var _is_god_view_active: bool = false
+var _is_register_open: bool = false
 var _details_timer: float = 0.0
 var _latest_roster: Array = []
 
@@ -68,13 +82,15 @@ func _ready() -> void:
 	_recruit_builder_button.pressed.connect(func(): _send_macro_recruit(GameEnums.Role.BUILDER))
 	_retreat_button.pressed.connect(_send_retreat)
 	_send_training_button.pressed.connect(_send_training_assignment)
-	_close_button.pressed.connect(toggle_table)
+	_close_button.pressed.connect(close_register)
 
 func _process(delta: float) -> void:
 	if _details_panel.visible:
 		_details_timer -= delta
 		if _details_timer <= 0.0:
 			_details_panel.visible = false
+	if _is_god_view_active:
+		_process_camera_pan(delta)
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Hartcodiert statt ueber die Input-Map (project.godot definiert keine
@@ -82,22 +98,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	# eine Aktion "toggle_tactical_view" konfiguriert wird oder nicht.
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
 		print("T key pressed - Toggling God View")
-		toggle_table()
+		toggle_god_view()
+		return
+	if _is_god_view_active and event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT:
+		_try_pick_building(event.position)
 
-func toggle_table() -> void:
-	_is_table_open = not _is_table_open
-	print("toggle_table -> is_table_open=%s (camera=%s)" % [_is_table_open, _world_camera])
-	_dimmer.visible = _is_table_open
-	# Waehrend geoeffnet soll der Dimmer Klicks auf die 3D-Szene abfangen
-	# (STOP); unsichtbare Controls verarbeiten ohnehin keinen Input, daher
-	# ist IGNORE im geschlossenen Zustand irrelevant, aber STOP beim Oeffnen
-	# verhindert versehentliches WorldPicker-Clicking durch den Dimmer hindurch.
-	_dimmer.mouse_filter = Control.MOUSE_FILTER_STOP if _is_table_open else Control.MOUSE_FILTER_IGNORE
-	_register_panel.visible = _is_table_open
-	if _is_table_open:
+## --- God-View: Kamera-Toggle + freies Schwenken ---------------------------
+
+func toggle_god_view() -> void:
+	_is_god_view_active = not _is_god_view_active
+	print("toggle_god_view -> is_god_view_active=%s (camera=%s)" % [_is_god_view_active, _world_camera])
+	if _is_god_view_active:
 		_enter_god_view()
-		CommandBridge.request_guild_roster()
 	else:
+		if _is_register_open:
+			close_register()
 		_exit_god_view()
 
 func _enter_god_view() -> void:
@@ -117,6 +133,76 @@ func _exit_god_view() -> void:
 		return
 	_world_camera.global_transform = _camera_saved_transform
 	print("God-View verlassen, Kamera zurueckgesetzt auf %s." % _camera_saved_transform.origin)
+
+## Reine Kamerabewegung in X/Z, Hoehe bleibt fix - kein get_tree().paused,
+## die Server-Simulation laeuft unveraendert im Hintergrund weiter.
+func _process_camera_pan(delta: float) -> void:
+	if _world_camera == null:
+		return
+	var move := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move.y += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move.x += 1.0
+
+	# Maus-an-den-Rand-Scrollen als Alternative zu WASD/Pfeiltasten.
+	var viewport := _world_camera.get_viewport()
+	if viewport:
+		var mouse_pos := viewport.get_mouse_position()
+		var size := viewport.get_visible_rect().size
+		if size.x > 0.0 and size.y > 0.0:
+			if mouse_pos.x <= CAMERA_EDGE_SCROLL_MARGIN:
+				move.x -= 1.0
+			elif mouse_pos.x >= size.x - CAMERA_EDGE_SCROLL_MARGIN:
+				move.x += 1.0
+			if mouse_pos.y <= CAMERA_EDGE_SCROLL_MARGIN:
+				move.y -= 1.0
+			elif mouse_pos.y >= size.y - CAMERA_EDGE_SCROLL_MARGIN:
+				move.y += 1.0
+
+	if move.length() <= 0.0:
+		return
+	move = move.normalized() * CAMERA_PAN_SPEED * delta
+	var pos := _world_camera.global_position
+	pos.x = clampf(pos.x + move.x, CAMERA_PAN_BOUNDS_MIN.x, CAMERA_PAN_BOUNDS_MAX.x)
+	pos.z = clampf(pos.z + move.y, CAMERA_PAN_BOUNDS_MIN.y, CAMERA_PAN_BOUNDS_MAX.y)
+	_world_camera.global_position = pos
+
+## --- Burg-Register: oeffnet nur per Klick auf ein eigenes Gebaeude -------
+
+func _try_pick_building(screen_position: Vector2) -> void:
+	var picked_id := WorldPicker.pick_network_id(_world_camera, screen_position)
+	if picked_id == -1:
+		return
+	var entity: Variant = GameState.get_entity(picked_id)
+	if entity == null or not (entity is Structure):
+		return
+	if entity.faction != MY_FACTION:
+		print("Gebaeude #%d gehoert nicht der eigenen Fraktion - Register bleibt zu." % picked_id)
+		return
+	print("Eigenes Gebaeude #%d angeklickt - oeffne Burg-Register." % picked_id)
+	open_register()
+
+func open_register() -> void:
+	if _is_register_open:
+		return
+	_is_register_open = true
+	_dimmer.visible = true
+	_dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_register_panel.visible = true
+	CommandBridge.request_guild_roster()
+
+func close_register() -> void:
+	if not _is_register_open:
+		return
+	_is_register_open = false
+	_dimmer.visible = false
+	_dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_register_panel.visible = false
 
 ## --- Einzelentity-Details (WorldPicker) -----------------------------------
 
