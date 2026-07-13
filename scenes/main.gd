@@ -1,5 +1,7 @@
 extends Node3D
 
+const GAME_UI_SCENE: PackedScene = preload("res://scenes/ui/game_ui.tscn")
+
 @onready var _test_npc: NPC = $TestNPC
 @onready var _cautious_npc: NPC = $TestNPC_Cautious
 @onready var _soldier_npc: NPC = $TestSoldier
@@ -20,6 +22,11 @@ var _pick_enemy_early_sent: bool = false
 var _pick_enemy_late_sent: bool = false
 var _time_since_start: float = 0.0
 var _scout_death_logged: bool = false
+var _roster_requested: bool = false
+var _trainee_assigned: bool = false
+var _macro_recruit_sent: bool = false
+var _retreat_sent: bool = false
+var _late_roster_requested: bool = false
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -28,6 +35,10 @@ func _ready() -> void:
 		NetworkManager.join_game("127.0.0.1")
 		CommandBridge.entity_details_received.connect(_on_entity_details_received)
 		CommandBridge.command_rejected.connect(_on_command_rejected)
+		CommandBridge.guild_roster_received.connect(_on_guild_roster_received)
+		var game_ui: CanvasLayer = GAME_UI_SCENE.instantiate()
+		add_child(game_ui)
+		game_ui.setup(_camera)
 		print("=== Siege & Strategy Online - Client-Harness ===")
 	else:
 		NetworkManager.host_game()
@@ -57,6 +68,35 @@ func _process_client(_delta: float) -> void:
 		var target := _soldier_npc.global_position + Vector3(-6, 0, 2)
 		print("[client] Sende Move-Command fuer Soldat #%d -> %s" % [_soldier_npc.entity_id, target])
 		CommandBridge.request_move(_soldier_npc.entity_id, target)
+
+	# Burg-Register-Tests: Roster abfragen, einen Bewohner dauerhaft zum
+	# Uebungspfahl abkommandieren, eine Panik-Rekrutierung ausloesen und
+	# einen Rueckzugsbefehl senden - alle vier gehen ueber CommandBridge,
+	# keine lokale Zustandsaenderung.
+	if not _roster_requested and _time_since_start >= 0.6:
+		_roster_requested = true
+		print("[client] Fordere Gilden-Roster an.")
+		CommandBridge.request_guild_roster()
+
+	if not _trainee_assigned and _time_since_start >= 1.0:
+		_trainee_assigned = true
+		print("[client] Weise NPC #%d dauerhaft der Rolle TRAINEE zu." % _cautious_npc.entity_id)
+		CommandBridge.request_assign_role(_cautious_npc.entity_id, GameEnums.Role.TRAINEE)
+
+	if not _macro_recruit_sent and _time_since_start >= 1.5:
+		_macro_recruit_sent = true
+		print("[client] Panik-Rekrutierung: 1x BUILDER -> SOLDIER (transient).")
+		CommandBridge.request_macro_recruit(GameEnums.Role.SOLDIER, 1)
+
+	if not _retreat_sent and _time_since_start >= 2.0:
+		_retreat_sent = true
+		print("[client] Sende Rueckzugsbefehl zum Bergfried.")
+		CommandBridge.request_retreat_to_keep()
+
+	if not _late_roster_requested and _time_since_start >= 65.0:
+		_late_roster_requested = true
+		print("[client] Fordere Roster erneut an (erwartet TRAINEE-Staerkezuwachs).")
+		CommandBridge.request_guild_roster()
 
 	# Loot-Test: sobald ein EntityProxy vom Typ "loot_container" beim Client
 	# ankommt (der Soldat toetet vorher autonom den Scout, siehe soldier-
@@ -182,6 +222,17 @@ func _on_entity_details_received(network_id: int, details: Dictionary) -> void:
 
 func _on_command_rejected(peer_id: int, reason: String) -> void:
 	print("[rejected] Peer %d: %s" % [peer_id, reason])
+
+func _on_guild_roster_received(roster: Array) -> void:
+	print("[roster] %d Bewohner:" % roster.size())
+	for entry in roster:
+		print("  #%d %s | HP=%.0f Staerke=%.1f Rolle=%s(home=%s) Risk=%s Status=%s" % [
+			entry["entity_id"], entry["name"],
+			entry["current_health"], entry["strength"],
+			GameEnums.Role.keys()[entry["role"]], GameEnums.Role.keys()[entry["home_role"]],
+			GameEnums.RiskTolerance.keys()[entry["risk_tolerance"]],
+			GameEnums.AIState.keys()[entry["ai_state"]],
+		])
 
 func _find_loot_proxy_id() -> int:
 	for id in GameState.get_all_entity_ids():
