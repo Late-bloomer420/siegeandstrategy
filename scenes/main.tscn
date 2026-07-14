@@ -1,75 +1,74 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene format=3 uid="uid://bpbindy3gh7t3"]
 
-[ext_resource type="Script" path="res://scenes/main.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://pnys3abevqmu" path="res://scenes/main.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/entities/npc.tscn" id="2_npc"]
 [ext_resource type="PackedScene" path="res://scenes/entities/structure.tscn" id="3_structure"]
 [ext_resource type="PackedScene" path="res://scenes/entities/resource_stockpile.tscn" id="4_stockpile"]
 [ext_resource type="PackedScene" path="res://scenes/entities/patrol_dummy.tscn" id="5_patrol_dummy"]
-[ext_resource type="Script" path="res://src/systems/fog_of_war.gd" id="6_fog_of_war"]
+[ext_resource type="Script" uid="uid://bbx5eqcus13l8" path="res://src/systems/fog_of_war.gd" id="6_fog_of_war"]
 [ext_resource type="PackedScene" path="res://scenes/entities/siege_engine.tscn" id="7_engine"]
 [ext_resource type="PackedScene" path="res://scenes/entities/outpost.tscn" id="8_outpost"]
-[ext_resource type="Script" path="res://src/systems/terrain_visualizer.gd" id="9_terrain_visualizer"]
+[ext_resource type="Script" uid="uid://dg0rkamm4n6we" path="res://src/systems/terrain_visualizer.gd" id="9_terrain_visualizer"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
 size = Vector3(50, 0.5, 50)
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" unique_id=224478090]
 script = ExtResource("1_script")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-45, 30, 0)
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1735768345]
+transform = Transform3D(0.8660254, -0.35355338, 0.35355338, 0, 0.70710677, 0.70710677, -0.5, -0.6123724, 0.6123724, 0, 0, 0)
 shadow_enabled = true
 
-[node name="Camera3D" type="Camera3D" parent="."]
-position = Vector3(4, 14, 20)
-rotation_degrees = Vector3(-35, 0, 0)
+[node name="Camera3D" type="Camera3D" parent="." unique_id=726987962]
+transform = Transform3D(1, 0, 0, 0, 0.81915206, 0.57357645, 0, -0.57357645, 0.81915206, 4, 14, 20)
 
-[node name="Ground" type="MeshInstance3D" parent="."]
-position = Vector3(0, -0.25, 0)
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=347381770]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 mesh = SubResource("BoxMesh_ground")
 
-[node name="TerrainGrid" type="GridMap" parent="."]
-position = Vector3(0, -0.45, 0)
+[node name="TerrainGrid" type="GridMap" parent="." unique_id=1750373973]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
 script = ExtResource("9_terrain_visualizer")
 
-[node name="TestNPC" parent="." instance=ExtResource("2_npc")]
-position = Vector3(-3, 0, 0)
+[node name="TestNPC" parent="." unique_id=487660231 instance=ExtResource("2_npc")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 0)
 faction = 1
 
-[node name="TestNPC_Cautious" parent="." instance=ExtResource("2_npc")]
-position = Vector3(-3.5, 0, 0)
-faction = 1
+[node name="TestNPC_Cautious" parent="." unique_id=797341738 instance=ExtResource("2_npc")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 0)
 risk_tolerance = 0
-
-[node name="TestSoldier" parent="." instance=ExtResource("2_npc")]
-position = Vector3(6, 0, 4)
 faction = 1
-home_role = 1
+
+[node name="TestSoldier" parent="." unique_id=1668663518 instance=ExtResource("2_npc")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 4)
 risk_tolerance = 2
-
-[node name="TestWallSegment" parent="." instance=ExtResource("3_structure")]
-position = Vector3(3, 0, 0)
+home_role = 1
 faction = 1
+
+[node name="TestWallSegment" parent="." unique_id=1803363209 instance=ExtResource("3_structure")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0)
 current_integrity = 200.0
+faction = 1
 
-[node name="TestStockpile" parent="." instance=ExtResource("4_stockpile")]
-position = Vector3(0, 0, -3)
+[node name="TestStockpile" parent="." unique_id=1502095540 instance=ExtResource("4_stockpile")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3)
 
-[node name="TestEnemyScout" parent="." instance=ExtResource("5_patrol_dummy")]
-position = Vector3(8, 0, 0)
+[node name="TestEnemyScout" parent="." unique_id=815212387 instance=ExtResource("5_patrol_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0)
+unit_class = 1
 patrol_distance = 14.0
 patrol_speed = 2.0
-unit_class = 1
 
-[node name="TestSiegeEngine" parent="." instance=ExtResource("7_engine")]
-position = Vector3(14, 0, 2)
+[node name="TestSiegeEngine" parent="." unique_id=1692995294 instance=ExtResource("7_engine")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 2)
 
-[node name="TestFarEnemy" parent="." instance=ExtResource("5_patrol_dummy")]
-position = Vector3(150, 0, 150)
+[node name="TestFarEnemy" parent="." unique_id=1734995706 instance=ExtResource("5_patrol_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 150, 0, 150)
 patrol_distance = 0.0
 
-[node name="TestOutpost" parent="." instance=ExtResource("8_outpost")]
-position = Vector3(18, 0, 5)
+[node name="TestOutpost" parent="." unique_id=726552249 instance=ExtResource("8_outpost")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, 5)
 
-[node name="FogOfWar" type="Node3D" parent="."]
+[node name="FogOfWar" type="Node3D" parent="." unique_id=1367805987]
 script = ExtResource("6_fog_of_war")
