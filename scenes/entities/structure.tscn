@@ -1,6 +1,6 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://6mvjv4e86u8j"]
 
-[ext_resource type="Script" path="res://src/entities/structure.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cjwwjhuajv0hd" path="res://src/entities/structure.gd" id="1_script"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_wall"]
 size = Vector3(2, 2, 0.5)
@@ -8,17 +8,16 @@ size = Vector3(2, 2, 0.5)
 [sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
 size = Vector3(2, 2, 0.5)
 
-[node name="Structure" type="Node3D"]
+[node name="Structure" type="Node3D" unique_id=495748933]
 script = ExtResource("1_script")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-position = Vector3(0, 1, 0)
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=508994198]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 mesh = SubResource("BoxMesh_wall")
 
-[node name="StaticBody3D" type="StaticBody3D" parent="."]
-collision_layer = 1
+[node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=286213892]
 collision_mask = 0
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
-position = Vector3(0, 1, 0)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" unique_id=1507658898]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 shape = SubResource("BoxShape3D_wall")

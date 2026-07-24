@@ -1,14 +1,15 @@
 [gd_scene format=3 uid="uid://bpbindy3gh7t3"]
 
 [ext_resource type="Script" uid="uid://pnys3abevqmu" path="res://scenes/main.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://scenes/entities/npc.tscn" id="2_npc"]
-[ext_resource type="PackedScene" path="res://scenes/entities/structure.tscn" id="3_structure"]
-[ext_resource type="PackedScene" path="res://scenes/entities/resource_stockpile.tscn" id="4_stockpile"]
-[ext_resource type="PackedScene" path="res://scenes/entities/patrol_dummy.tscn" id="5_patrol_dummy"]
+[ext_resource type="PackedScene" uid="uid://d2cay4othhffc" path="res://scenes/entities/npc.tscn" id="2_npc"]
+[ext_resource type="PackedScene" uid="uid://6mvjv4e86u8j" path="res://scenes/entities/structure.tscn" id="3_structure"]
+[ext_resource type="PackedScene" uid="uid://ds7twe4hnqfv1" path="res://scenes/entities/resource_stockpile.tscn" id="4_stockpile"]
+[ext_resource type="PackedScene" uid="uid://cinmir4j4bj3c" path="res://scenes/entities/patrol_dummy.tscn" id="5_patrol_dummy"]
 [ext_resource type="Script" uid="uid://bbx5eqcus13l8" path="res://src/systems/fog_of_war.gd" id="6_fog_of_war"]
-[ext_resource type="PackedScene" path="res://scenes/entities/siege_engine.tscn" id="7_engine"]
-[ext_resource type="PackedScene" path="res://scenes/entities/outpost.tscn" id="8_outpost"]
+[ext_resource type="PackedScene" uid="uid://bqfewaldew42g" path="res://scenes/entities/siege_engine.tscn" id="7_engine"]
+[ext_resource type="PackedScene" uid="uid://da68xxurvskpa" path="res://scenes/entities/outpost.tscn" id="8_outpost"]
 [ext_resource type="Script" uid="uid://dg0rkamm4n6we" path="res://src/systems/terrain_visualizer.gd" id="9_terrain_visualizer"]
+[ext_resource type="PackedScene" uid="uid://ck31k1qki53oq" path="res://scenes/entities/Professional_BaseMesh_Working_v051_human_rig_validated_preview_20260717_165522.glb" id="10_choun"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
 size = Vector3(50, 0.5, 50)
@@ -17,7 +18,7 @@ size = Vector3(50, 0.5, 50)
 script = ExtResource("1_script")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1735768345]
-transform = Transform3D(0.8660254, -0.35355338, 0.35355338, 0, 0.70710677, 0.70710677, -0.5, -0.6123724, 0.6123724, 0, 0, 0)
+transform = Transform3D(0.8660254, -0.3535534, 0.3535534, 0, 0.7071068, 0.7071068, -0.5, -0.61237246, 0.61237246, 0.028756887, 0.0028406382, 0)
 shadow_enabled = true
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=726987962]
@@ -72,3 +73,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, 5)
 
 [node name="FogOfWar" type="Node3D" parent="." unique_id=1367805987]
 script = ExtResource("6_fog_of_war")
+
+[node name="Professional_BaseMesh_Working_v051_human_rig_validated_preview_20260717_165522" parent="." unique_id=549709247 instance=ExtResource("10_choun")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.30995592, -0.04902923, 1.660695)
+metadata/bool = true

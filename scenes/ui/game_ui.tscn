@@ -1,6 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://ctf68pokuh7ov"]
 
-[ext_resource type="Script" path="res://src/ui/game_ui.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://g37fm47lg8f3" path="res://src/ui/game_ui.gd" id="1_script"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_parchment"]
 bg_color = Color(0.82, 0.72, 0.52, 1)
@@ -13,13 +13,13 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
-shadow_size = 8
 shadow_color = Color(0, 0, 0, 0.4)
+shadow_size = 8
 
-[node name="GameUI" type="CanvasLayer"]
+[node name="GameUI" type="CanvasLayer" unique_id=906834984]
 script = ExtResource("1_script")
 
-[node name="ResourceHUD" type="PanelContainer" parent="."]
+[node name="ResourceHUD" type="PanelContainer" parent="." unique_id=428132564]
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 12.0
@@ -29,26 +29,27 @@ offset_bottom = 92.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_parchment")
 
-[node name="Margin" type="MarginContainer" parent="ResourceHUD"]
+[node name="Margin" type="MarginContainer" parent="ResourceHUD" unique_id=1047406059]
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 8
 
-[node name="Groups" type="HBoxContainer" parent="ResourceHUD/Margin"]
+[node name="Groups" type="HBoxContainer" parent="ResourceHUD/Margin" unique_id=2135708159]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="Dimmer" type="ColorRect" parent="."]
+[node name="Dimmer" type="ColorRect" parent="." unique_id=370995418]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0, 0, 0, 0.55)
 mouse_filter = 2
+color = Color(0, 0, 0, 0.55)
 
-[node name="DetailsPanel" type="PanelContainer" parent="."]
+[node name="DetailsPanel" type="PanelContainer" parent="." unique_id=1224880982]
+anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
@@ -58,29 +59,29 @@ offset_bottom = -16.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_parchment")
 
-[node name="Margin" type="MarginContainer" parent="DetailsPanel"]
+[node name="Margin" type="MarginContainer" parent="DetailsPanel" unique_id=840645051]
 layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 8
 
-[node name="VBox" type="VBoxContainer" parent="DetailsPanel/Margin"]
+[node name="VBox" type="VBoxContainer" parent="DetailsPanel/Margin" unique_id=562053758]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="DetailsPanel/Margin/VBox"]
+[node name="Title" type="Label" parent="DetailsPanel/Margin/VBox" unique_id=1295461775]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.25, 0.15, 0.05, 1)
 text = "Entity"
 
-[node name="Body" type="Label" parent="DetailsPanel/Margin/VBox"]
+[node name="Body" type="Label" parent="DetailsPanel/Margin/VBox" unique_id=1232032157]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.25, 0.15, 0.05, 1)
 autowrap_mode = 3
-text = ""
 
-[node name="RegisterPanel" type="PanelContainer" parent="."]
+[node name="RegisterPanel" type="PanelContainer" parent="." unique_id=850629883]
 visible = false
+anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -91,98 +92,100 @@ offset_right = 460.0
 offset_bottom = 320.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_parchment")
 
-[node name="Margin" type="MarginContainer" parent="RegisterPanel"]
+[node name="Margin" type="MarginContainer" parent="RegisterPanel" unique_id=1669473042]
 layout_mode = 2
 theme_override_constants/margin_left = 16
 theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 14
 
-[node name="VBox" type="VBoxContainer" parent="RegisterPanel/Margin"]
+[node name="VBox" type="VBoxContainer" parent="RegisterPanel/Margin" unique_id=28832410]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="HeaderTitle" type="Label" parent="RegisterPanel/Margin/VBox"]
+[node name="HeaderTitle" type="Label" parent="RegisterPanel/Margin/VBox" unique_id=1149950170]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.25, 0.15, 0.05, 1)
 theme_override_font_sizes/font_size = 24
 text = "Burg-Register"
 horizontal_alignment = 1
 
-[node name="Tabs" type="TabContainer" parent="RegisterPanel/Margin/VBox"]
+[node name="Tabs" type="TabContainer" parent="RegisterPanel/Margin/VBox" unique_id=352749869]
 layout_mode = 2
 size_flags_vertical = 3
+current_tab = 0
 
-[node name="Schlachtfeld" type="MarginContainer" parent="RegisterPanel/Margin/VBox/Tabs"]
+[node name="Schlachtfeld" type="MarginContainer" parent="RegisterPanel/Margin/VBox/Tabs" unique_id=581525620]
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 12
+metadata/_tab_index = 0
 
-[node name="VBox" type="VBoxContainer" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld"]
+[node name="VBox" type="VBoxContainer" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld" unique_id=647108479]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="RecruitSoldier" type="Button" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox"]
+[node name="RecruitSoldier" type="Button" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox" unique_id=1546798526]
 layout_mode = 2
 text = "+5 Rekrutieren (Soldat)"
 
-[node name="RecruitBuilder" type="Button" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox"]
+[node name="RecruitBuilder" type="Button" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox" unique_id=886897685]
 layout_mode = 2
 text = "+5 Rekrutieren (Baumeister)"
 
-[node name="Retreat" type="Button" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox"]
+[node name="Retreat" type="Button" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox" unique_id=1764310837]
 layout_mode = 2
 text = "Rueckzug zum Bergfried"
 
-[node name="MacroStatus" type="Label" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox"]
+[node name="MacroStatus" type="Label" parent="RegisterPanel/Margin/VBox/Tabs/Schlachtfeld/VBox" unique_id=745701165]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.25, 0.15, 0.05, 1)
 autowrap_mode = 3
-text = ""
 
-[node name="Personal" type="MarginContainer" parent="RegisterPanel/Margin/VBox/Tabs"]
+[node name="Personal" type="MarginContainer" parent="RegisterPanel/Margin/VBox/Tabs" unique_id=1154830468]
 visible = false
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 12
+metadata/_tab_index = 1
 
-[node name="Scroll" type="ScrollContainer" parent="RegisterPanel/Margin/VBox/Tabs/Personal"]
+[node name="Scroll" type="ScrollContainer" parent="RegisterPanel/Margin/VBox/Tabs/Personal" unique_id=1949645237]
 layout_mode = 2
 
-[node name="RosterList" type="VBoxContainer" parent="RegisterPanel/Margin/VBox/Tabs/Personal/Scroll"]
+[node name="RosterList" type="VBoxContainer" parent="RegisterPanel/Margin/VBox/Tabs/Personal/Scroll" unique_id=1779000140]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="Uebungsplatz" type="MarginContainer" parent="RegisterPanel/Margin/VBox/Tabs"]
+[node name="Uebungsplatz" type="MarginContainer" parent="RegisterPanel/Margin/VBox/Tabs" unique_id=427969644]
 visible = false
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 12
+metadata/_tab_index = 2
 
-[node name="VBox" type="VBoxContainer" parent="RegisterPanel/Margin/VBox/Tabs/Uebungsplatz"]
+[node name="VBox" type="VBoxContainer" parent="RegisterPanel/Margin/VBox/Tabs/Uebungsplatz" unique_id=1355327057]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TraineeCandidate" type="OptionButton" parent="RegisterPanel/Margin/VBox/Tabs/Uebungsplatz/VBox"]
+[node name="TraineeCandidate" type="OptionButton" parent="RegisterPanel/Margin/VBox/Tabs/Uebungsplatz/VBox" unique_id=536945133]
 layout_mode = 2
 
-[node name="SendToTraining" type="Button" parent="RegisterPanel/Margin/VBox/Tabs/Uebungsplatz/VBox"]
+[node name="SendToTraining" type="Button" parent="RegisterPanel/Margin/VBox/Tabs/Uebungsplatz/VBox" unique_id=861368250]
 layout_mode = 2
 text = "Zum Uebungspfahl schicken"
 
-[node name="TrainingStatus" type="Label" parent="RegisterPanel/Margin/VBox/Tabs/Uebungsplatz/VBox"]
+[node name="TrainingStatus" type="Label" parent="RegisterPanel/Margin/VBox/Tabs/Uebungsplatz/VBox" unique_id=33119651]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.25, 0.15, 0.05, 1)
 autowrap_mode = 3
-text = ""
 
-[node name="Close" type="Button" parent="RegisterPanel/Margin/VBox"]
+[node name="Close" type="Button" parent="RegisterPanel/Margin/VBox" unique_id=2123354863]
 layout_mode = 2
 text = "Schliessen (T)"

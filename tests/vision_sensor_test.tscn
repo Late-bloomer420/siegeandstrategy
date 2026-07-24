@@ -1,19 +1,18 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://dac4hwundeosy"]
 
-[ext_resource type="Script" path="res://tests/vision_sensor_test.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://scenes/entities/structure.tscn" id="2_structure"]
+[ext_resource type="Script" uid="uid://8dcd540ljtts" path="res://tests/vision_sensor_test.gd" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://6mvjv4e86u8j" path="res://scenes/entities/structure.tscn" id="2_structure"]
 
-[node name="VisionSensorTest" type="Node3D"]
+[node name="VisionSensorTest" type="Node3D" unique_id=337365697]
 script = ExtResource("1_script")
 
-[node name="Observer" type="Node3D" parent="."]
-position = Vector3(0, 0, 0)
+[node name="Observer" type="Node3D" parent="." unique_id=1315868861]
 
-[node name="Wall" parent="." instance=ExtResource("2_structure")]
-position = Vector3(0, 0, 5)
+[node name="Wall" parent="." unique_id=149895393 instance=ExtResource("2_structure")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 
-[node name="HostileBehindWall" type="Node3D" parent="."]
-position = Vector3(0, 0, 10)
+[node name="HostileBehindWall" type="Node3D" parent="." unique_id=141647236]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10)
 
-[node name="HostileVisible" type="Node3D" parent="."]
-position = Vector3(10, 0, 0)
+[node name="HostileVisible" type="Node3D" parent="." unique_id=2095067053]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 0)

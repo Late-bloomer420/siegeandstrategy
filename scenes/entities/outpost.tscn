@@ -1,6 +1,6 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://da68xxurvskpa"]
 
-[ext_resource type="Script" path="res://src/entities/outpost.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://bl6ngi1ew2f6j" path="res://src/entities/outpost.gd" id="1_script"]
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_tower"]
 top_radius = 0.4
@@ -10,11 +10,11 @@ height = 3.0
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tower"]
 albedo_color = Color(0.55, 0.5, 0.42, 1)
 
-[node name="Outpost" type="Node3D"]
+[node name="Outpost" type="Node3D" unique_id=1372990341]
 script = ExtResource("1_script")
 faction = 1
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-position = Vector3(0, 1.5, 0)
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=692374151]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 mesh = SubResource("CylinderMesh_tower")
 surface_material_override/0 = SubResource("StandardMaterial3D_tower")

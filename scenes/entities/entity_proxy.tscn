@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bmq3peqg5idwk"]
 
-[ext_resource type="Script" path="res://src/entities/entity_proxy.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://c3ysvkon00nc" path="res://src/entities/entity_proxy.gd" id="1_script"]
 
-[node name="EntityProxy" type="Node3D"]
+[node name="EntityProxy" type="Node3D" unique_id=1303641322]
 script = ExtResource("1_script")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=814191673]
