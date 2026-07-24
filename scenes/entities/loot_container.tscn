@@ -1,6 +1,6 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://c3f0lt8n8omy8"]
 
-[ext_resource type="Script" path="res://src/entities/loot_container.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cslc2j36es8p7" path="res://src/entities/loot_container.gd" id="1_script"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_loot"]
 size = Vector3(0.5, 0.35, 0.5)
@@ -8,10 +8,10 @@ size = Vector3(0.5, 0.35, 0.5)
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_loot"]
 albedo_color = Color(0.45, 0.3, 0.12, 1)
 
-[node name="LootContainer" type="Node3D"]
+[node name="LootContainer" type="Node3D" unique_id=5372561]
 script = ExtResource("1_script")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.175, 0)
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1002367873]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.175, 0)
 mesh = SubResource("BoxMesh_loot")
 surface_material_override/0 = SubResource("StandardMaterial3D_loot")

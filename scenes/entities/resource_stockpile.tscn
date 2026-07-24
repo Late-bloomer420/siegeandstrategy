@@ -1,15 +1,15 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://ds7twe4hnqfv1"]
 
-[ext_resource type="Script" path="res://src/entities/resource_stockpile.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cfvc84fpjudyt" path="res://src/entities/resource_stockpile.gd" id="1_script"]
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_stockpile"]
 top_radius = 0.8
 bottom_radius = 1.0
 height = 0.8
 
-[node name="ResourceStockpile" type="Node3D"]
+[node name="ResourceStockpile" type="Node3D" unique_id=515772036]
 script = ExtResource("1_script")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.4, 0)
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1664224302]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
 mesh = SubResource("CylinderMesh_stockpile")
